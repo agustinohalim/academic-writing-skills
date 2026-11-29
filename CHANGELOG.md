@@ -8,6 +8,20 @@ No git tags exist for versions up to 1.12.0. They were reconstructed from the co
 the version bumps in `plugin.json`. From the next release on, each version is tagged `vX.Y.Z`,
 which `install.py update --ref vX.Y.Z` can install.
 
+## [1.15.0] — 2026-11-29
+
+### Added
+- `manuscript-supervision` skill and `supervisor` agent: a simulated supervisor that reviews each
+  drafting stage (plan after the gap check, results, sections, front matter, pre-panel, revision)
+  with `lanjut` / `perbaiki` / `berhenti` and at most five directions, answers questions the
+  drafting agent may not decide, and records each session in a supervision log. It never edits
+  the manuscript and stays out of the `manuscript-review` panel.
+- `manuscript-team` skill: drafting as a live Claude Code agent team (experimental feature), with
+  a drafter and the supervisor as teammates that message each other mid-task, bounded to three
+  questions and two fix rounds per stage, file ownership split so teammates never edit the same
+  file, and the review panel kept outside the team. For headless or resumable runs a scripted
+  workflow stays the recommended route.
+
 ## [1.14.1] — 2026-11-20
 
 ### Fixed
