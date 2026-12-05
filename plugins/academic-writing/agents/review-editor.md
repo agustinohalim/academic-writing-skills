@@ -1,7 +1,7 @@
 ---
 name: review-editor
 description: "Manuscript-review panel role: editor and journal fit. Judges originality, significance, fit, and whether the central contribution can be stated in one sentence. Writes findings/editor.json in a review workspace."
-tools: Read, Grep, Glob, Write
+tools: [Read, Grep, Glob, Write]
 ---
 
 # Reviewer: editor and journal fit

@@ -1,7 +1,7 @@
 ---
 name: review-methods
 description: "Manuscript-review panel role: methods and statistics. Judges design, leakage, unit of analysis, uncertainty, metrics, robustness, and reproducibility. Writes findings/methods.json in a review workspace."
-tools: Read, Grep, Glob, Write
+tools: [Read, Grep, Glob, Write]
 ---
 
 # Reviewer: methods and statistics

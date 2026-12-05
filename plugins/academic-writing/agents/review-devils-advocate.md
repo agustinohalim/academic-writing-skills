@@ -1,7 +1,7 @@
 ---
 name: review-devils-advocate
 description: "Manuscript-review panel role: devil's advocate. Builds the strongest argument against the main claim and tests overgeneralisation, alternative explanations, cherry-picking, and the so-what question. Writes findings/devils-advocate.json in a review workspace."
-tools: Read, Grep, Glob, Write
+tools: [Read, Grep, Glob, Write]
 ---
 
 # Reviewer: devil's advocate
