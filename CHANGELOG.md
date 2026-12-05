@@ -8,6 +8,13 @@ No git tags exist for versions up to 1.12.0. They were reconstructed from the co
 the version bumps in `plugin.json`. From the next release on, each version is tagged `vX.Y.Z`,
 which `install.py update --ref vX.Y.Z` can install.
 
+## [1.15.1] — 2026-12-04
+
+### Fixed
+- Agent `tools` fields are YAML lists (`[Read, Grep, Glob, Write]`) instead of comma-separated
+  strings. Claude Code accepts both; the Antigravity CLI (`agy plugin install`) loaded none of the
+  six agents from the string form, and loads all of them from the list form.
+
 ## [1.15.0] — 2026-11-29
 
 ### Added

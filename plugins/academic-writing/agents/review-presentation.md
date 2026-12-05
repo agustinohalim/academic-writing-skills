@@ -1,7 +1,7 @@
 ---
 name: review-presentation
 description: "Manuscript-review panel role: presentation. Judges structure, the single central message, introduction and results organisation, readability, and figures and tables. Writes findings/presentation.json in a review workspace."
-tools: Read, Grep, Glob, Write
+tools: [Read, Grep, Glob, Write]
 ---
 
 # Reviewer: presentation

@@ -1,7 +1,7 @@
 ---
 name: review-domain
 description: "Manuscript-review panel role: domain and literature. Judges positioning against prior work, whether the gap is evidenced, missing lines of work, and domain accuracy. Writes findings/domain.json in a review workspace."
-tools: Read, Grep, Glob, Write
+tools: [Read, Grep, Glob, Write]
 ---
 
 # Reviewer: domain and literature
