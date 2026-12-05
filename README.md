@@ -171,6 +171,20 @@ that every skill is present and the version is not older, and backs up the curre
 `~/.cache/academic-writing-skills/backups` elsewhere). It only touches this family's folders. What
 changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
+### Antigravity CLI (agy)
+
+`agy plugin install <path-to>/plugins/academic-writing` converts the Claude Code plugin, skills and
+agents included. The agents keep Claude Code tool names, which agy refuses to start (`tool "Read"
+not found in registry`); a list mixing both name sets fails the same way. After every agy install
+or update, rewrite the installed copies to agy tool names:
+
+```bash
+python agy_agents.py           # ~/.gemini/config/plugins/academic-writing/agents
+python agy_agents.py --check   # exit 1 if any agent still names a Claude tool
+```
+
+The plugin's own agent files stay in Claude Code form.
+
 ## Caveats
 
 - Publisher AI policies and Indonesian credit rules change. `references/sources.md` records when
