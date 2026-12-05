@@ -8,6 +8,18 @@ No git tags exist for versions up to 1.12.0. They were reconstructed from the co
 the version bumps in `plugin.json`. From the next release on, each version is tagged `vX.Y.Z`,
 which `install.py update --ref vX.Y.Z` can install.
 
+## [1.15.2] — 2026-12-05
+
+### Added
+- `agy_agents.py`: rewrites the `tools:` lists of an Antigravity install of this plugin to agy tool
+  names (`read_file`, `run_command`, `write_file`, `edit_file`), with `--check` and `--dir`. Run it
+  after every `agy plugin install` or update. README section "Antigravity CLI (agy)".
+
+### Fixed
+- Correction to 1.15.1: the list form made agy *list* the six agents, not run them. agy refuses to
+  start an agent whose `tools:` names any tool missing from its registry, including a list mixing
+  Claude Code and agy names, so the agy copy needs agy names; `agy_agents.py` does that.
+
 ## [1.15.1] — 2026-12-04
 
 ### Fixed
