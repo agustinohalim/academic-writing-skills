@@ -1,7 +1,4 @@
-"""Tests for agy_agents.py. Standard library only.
-
-    python -m unittest discover tests
-"""
+"""Run: python -m unittest discover tests"""
 
 import contextlib
 import importlib.util
