@@ -42,6 +42,9 @@ which `install.py update --ref vX.Y.Z` can install.
   be written, instead of a traceback; an unreadable previous workspace turns the late-finding
   guard off and is listed as a schema error.
 - `prepare_review.py` records a failed machine check as a light finding rather than stopping.
+- Submission readiness has an eighth condition, no schema errors: an unreadable role file used to
+  count as "ran" while its issues were dropped, and an invalid `machine.json` read as no machine
+  finding, so READY could print on a broken panel.
 
 ## [1.15.2] — 2026-12-05
 

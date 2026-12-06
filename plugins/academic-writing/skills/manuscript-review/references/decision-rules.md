@@ -52,6 +52,7 @@ condition holds:
 | Median significance ≥ 3 and median originality ≥ 3 | 3 = typical solid submission to the target journal; below it the editor is asked to send an under-typical paper out |
 | `journal_fit.md` in the workspace | Fit judged from the journal's recent papers, not from memory (`prepare_review.py --fit`) |
 | No heavy machine finding | Mechanical blockers |
+| No schema errors | A role file that cannot be read still has a name in `findings/`, so it would count as "ran" while its issues are dropped; an invalid `machine.json` would read as no machine finding |
 
 ### Why readiness
 

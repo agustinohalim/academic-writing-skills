@@ -36,7 +36,7 @@ def putuskan(kl, skor, mesin_berat):
     return "Accept with polishing", ["no critical or major issue"]
 
 
-def kesiapan(keputusan, panel, ruang):
+def kesiapan(keputusan, panel, ruang, galat):
     """Returns a list of (condition, passed, detail); ready only if all pass."""
     med = {d: v["median"] for d, v in panel.skor.items()}
     sig, ori = med.get("significance"), med.get("originality")
@@ -58,6 +58,8 @@ def kesiapan(keputusan, panel, ruang):
         ("Fit evidence for the target journal (journal_fit.md)", ruang.ada_fit,
          "present" if ruang.ada_fit else "absent: re-run prepare_review.py with --fit"),
         ("No heavy machine finding", mesin_berat == 0, f"{mesin_berat} heavy"),
+        ("No schema errors (every output file usable)", not galat,
+         "none" if not galat else f"{len(galat)}, first: {galat[0]}"),
     ]
 
 

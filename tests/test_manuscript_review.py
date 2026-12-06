@@ -253,6 +253,17 @@ class Readiness(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertFalse(out["ready"])
 
+    def test_broken_role_file_is_not_ready(self):
+        ws = self.prepare("r1")
+        self.editor(ws)
+        self.others(ws)
+        with open(os.path.join(ws, "findings", "methods.json"), "w", encoding="utf-8") as f:
+            f.write('{"role": "methods", "scores": {')
+        r, out = self.consolidate(ws)
+        self.assertEqual(r.returncode, 1)
+        self.assertFalse(out["ready"])
+        self.assertEqual(self.failed(out), {"No schema errors (every output file usable)"})
+
     def test_diff_flags_resolved_issues_without_significance_gain(self):
         ws1 = self.prepare("r1")
         self.editor(ws1, findings=[finding("Title too narrow", "Label definitions decide whether evaluation")])

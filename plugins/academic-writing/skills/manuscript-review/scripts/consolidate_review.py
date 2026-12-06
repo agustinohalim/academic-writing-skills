@@ -143,7 +143,7 @@ def konsolidasikan(ws, jalur_diberikan):
     return Konsolidasi(ruang=ruang, panel=panel, klaster=kl,
                        tak_terverifikasi=[t for t in panel.temuan if not t["quote_verified"]],
                        galat=galat, keputusan=keputusan, alasan=alasan,
-                       syarat_siap=kesiapan(keputusan, panel, ruang), jalur_lama=jalur_lama,
+                       syarat_siap=kesiapan(keputusan, panel, ruang, galat), jalur_lama=jalur_lama,
                        terlambat=uid_lambat)
 
 
