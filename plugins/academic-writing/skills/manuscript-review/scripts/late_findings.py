@@ -3,8 +3,8 @@
 A verified finding is late when (1) the previous workspace's findings_final.json lists every
 FULL_PANEL role in roles_run, (2) its quote, normalised by verify_quotes.normal(), occurs in the
 previous frozen manuscript.md joined into one string, and (3) no cluster of the previous
-findings_final.json is the same issue by diff_review.sama(). A cluster is late when every member is
-late. Policy decided by the author: a late cluster still counts toward the decision and readiness
+findings_final.json is the same issue by issue_matching.sama(). A cluster is late when every member
+is late. Policy decided by the author: a late cluster still counts toward the decision and readiness
 when it is critical; late major and minor clusters do not.
 
 The previous workspace travels in <new>/previous.json ({"workspace": "<absolute path>"}): written by
@@ -20,7 +20,7 @@ import json
 import os
 
 from decision_rules import FULL_PANEL
-from diff_review import sama
+from issue_matching import sama
 from review_schema import BERKAS_FINAL
 from verify_quotes import normal
 

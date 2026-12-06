@@ -32,7 +32,7 @@ author revises  →  prepare_review.py again (new folder)  →  panel  →  cons
         ↓
 impact_review.py old new  →  stale values · declared changes · sections edited / not edited
         ↓
-diff_review.py old new  →  resolved · still open · not re-checked · new
+diff_review.py old new  →  resolved · dropped without a text change · still open · not re-checked · new
 ```
 
 ### 1. Prepare
@@ -153,6 +153,15 @@ python "${CLAUDE_SKILL_DIR}/scripts/diff_review.py" review/<old> review/<new>
 
 Issues whose roles did not run again are reported as *not re-checked*, never as resolved.
 
+**An issue is resolved by a change, not by an argument.** An earlier issue that no reviewer raises
+again, while the passage it quoted stands unchanged in the revision, is listed as *dropped without
+a text change*, not as resolved, critical and major first. Reviewers can be talked out of an issue
+by the response letter; the guard makes that visible. Either the revision added evidence
+elsewhere (then say where in the response letter) or the issue is still there. The five reviewer
+agents follow the same rule: an earlier issue counts as resolved only when its text changed or new
+evidence was added. The section does not change the exit status; if the revised copy in the new
+workspace cannot be read, the check is skipped with a note.
+
 **Late issues do not move the goalposts.** When the previous workspace is known (`previous.json`,
 or `consolidate_review.py <new> --previous <old>`), consolidation marks a new issue *late* when
 its quoted passage was already in the manuscript, unchanged, when the earlier **full** panel read
@@ -186,7 +195,9 @@ the paper reads differently to different readers — usually a framing problem.
   the decision that comes back.
 
 - One model playing five roles shares one set of blind spots. Treat consensus as "likely", not
-  "certain", and a clean report as "no obvious problems", not "ready".
+  "certain", and a clean report as "no obvious problems", not "ready". To measure what the panel
+  misses, plant known defects in a copy and score the panel on it
+  (`scripts/calibration/plant_defects.py`, `score_planted.py`; `references/panel-calibration.md`).
 - The skill checks the manuscript against itself. Its machine checks recompute reported test
   statistics and proportions (`research-integrity/scripts/recheck_statistics.py`), but it does not
   verify that references exist or are retracted, check claims against their sources (all three:
@@ -199,6 +210,7 @@ the paper reads differently to different readers — usually a framing problem.
 - `references/roles.md` — what each role examines and the questions it must answer
 - `references/finding-schema.md` — the JSON each role writes
 - `references/decision-rules.md` — how clusters, scores, and the decision are computed
+- `references/panel-calibration.md` — planted-defect test: does the panel catch known errors
 - `scientific-article-writing/references/pre-submission-scorecard.md`,
   `story-and-structure.md`, `editor-and-reviewer-criteria.md`, and `third-party/k-dense/*` —
   checklists the roles draw on

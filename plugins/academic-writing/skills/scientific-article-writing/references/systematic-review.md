@@ -44,6 +44,25 @@ bias-adjusted kappa; Byrt, Bishop & Carlin, 1993). Report both: when inclusions 
 usually are at title/abstract stage, kappa can be low even when the screeners agree on almost every
 record. `maybe` counts as include at this stage, so a doubtful record goes on to full text.
 
+Two controls catch screening errors that agreement statistics cannot, because two screeners can
+agree on the same mistake:
+
+```bash
+python "${CLAUDE_SKILL_DIR}/scripts/screening_agreement.py" screenerA.csv screenerB.csv --adjudicated adjudicated.csv \
+    --seeds seeds.csv --recheck-sample 20 --recheck-seed 1 --recheck-out recheck.csv
+```
+
+- **Seed studies** (`--seeds`, a CSV with header `id` or `id,note`): papers the team knows belong
+  in the review, listed before screening starts — from the protocol, a prior review, or an expert.
+  A seed missing from the screened records means the search missed it; a seed excluded in the final
+  decision means the criteria or a screener failed. Both are blocking (exit 1). A seed excluded by
+  one screener but included in the end is listed, as evidence of that screener's error rate.
+- **Near-miss recheck** (`--recheck-sample N`): a reproducible random sample of N final exclusions,
+  adjudicated exclusions first, then records a screener marked `maybe`, then the rest, written to
+  `--recheck-out` with an empty `recheck_decision` column. A second reader re-screens them blind;
+  any include found means the exclusion criteria need another look. Report the sample size and
+  what it found. A negative N is a usage error (exit 2).
+
 ## The PRISMA 2020 flow diagram
 
 `--prisma counts.json` takes the counts that do not come from screening (records per source,

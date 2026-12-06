@@ -35,7 +35,22 @@ guesses**.
 1. **No number without a source.** The assistant does not write results, sample sizes,
    p-values, AUCs, or percentages it has not read from a results file in this session. If the
    number does not exist yet, write a visible placeholder (e.g. `⬜ number from <script/log>`)
-   — `check_manuscript_en.py` treats leftover placeholders as heavy findings.
+   — `check_manuscript_en.py` treats leftover placeholders as heavy findings. Before the draft
+   leaves the author, trace every number back:
+
+   ```bash
+   python "${CLAUDE_SKILL_DIR}/scripts/check_numbers.py" naskah.md --results Hasil_1.md Hasil_2.md results/
+   ```
+
+   Every number in the body must match a value in the results files (`.md`, `.txt`, `.csv`,
+   `.json`, `.tsv`; a folder means the files in it). A match allows for rounding (`0.8912` → `0.89`),
+   percent against proportion (`81%` ↔ `0.81`), decimal commas in the results (`0,89`), and either
+   minus sign; it never allows a loose tolerance. Years, integers up to 10 (`--min-integer`),
+   citation brackets, Table/Figure/Section/Eq. numbers, DOIs, URLs, versions, dates, and code are
+   skipped. An unmatched number in the Abstract, a table, or a Results section is heavy and exits
+   1; elsewhere it is light, because Methods and Introduction legitimately carry design facts and
+   numbers from the literature. A paragraph that is meant to hold such numbers can be marked with
+   `<!-- numbers: ignore -->` on the line before it.
 2. **No citation from memory.** Author, year, title, venue, volume, pages, DOI all come from
    retrieved metadata (Crossref, arXiv, OpenAlex) or the PDF itself. A claim attributed to a
    source is checked against that source. Before a draft goes to a supervisor, reviewer, or
@@ -91,6 +106,19 @@ guesses**.
 
    `not_supported`, `not_in_source`, and unjudged `high`/`sample` claims are heavy. Sources the
    script could not find or read are listed for a manual check; they are unchecked, not passed.
+
+   **After a revision**, check only what the revision touched:
+
+   ```bash
+   python "${CLAUDE_SKILL_DIR}/scripts/changed_citations.py" naskah_v1.md naskah_v2.md --out recheck.md
+   ```
+
+   It lists reference entries added, changed (same DOI or author-year-title, different text), and
+   removed, and writes `recheck.md`: the paragraphs that cite a changed entry or that changed and
+   cite anything, with the entries they cite. Run `verify_references.py`, `check_retractions.py`,
+   and `check_claims.py build` on `recheck.md` instead of the whole manuscript; the commands are
+   printed at the end. Numbered styles keep their numbers. The full checks still run before the
+   first submission and whenever the reference list was rebuilt.
 4. **Reported statistics recompute.** A p-value that does not follow from its test statistic,
    or a proportion that does not follow from its counts, is a typo at best and reads as
    fabrication at worst:
@@ -180,4 +208,7 @@ does not depend on the answer.
   every cited DOI (OpenAlex `is_retracted`, Crossref update notices)
 - `scripts/check_claims.py` — claim-to-source worksheet (`build`) and verdict report (`report`)
 - `scripts/recheck_statistics.py` — p from test statistics, proportions from counts, GRIM
+- `scripts/check_numbers.py` — every number in the manuscript traced to a results file
+- `scripts/changed_citations.py` — after a revision, a reduced manuscript holding only the
+  citations to re-check
 - `thesis-writing` applies these rules when drafting a skripsi, tesis, or disertasi

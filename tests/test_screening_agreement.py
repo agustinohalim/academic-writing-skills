@@ -190,5 +190,134 @@ class Inputs(Base):
         self.assertIn("absent.csv", stderr)
 
 
+class Seeds(Base):
+    def run_seeds(self, seeds_text):
+        adjudicated = self.write("adj.csv", "id,decision\nr3,include\nr4,exclude\n")
+        seeds = self.write("seeds.csv", seeds_text)
+        return self.run_cells(SMALL_TABLE, "--adjudicated", adjudicated, "--seeds", seeds)
+
+    def test_seed_included_by_all_passes(self):
+        code, report, _ = self.run_seeds("id\nr1\n")
+        self.assertEqual(code, 0)
+        self.assertIn("Seeds: 1 of 1 included in the final set.", report)
+        self.assertIn("| r1 |  | include | include | include | included |", report)
+
+    def test_seed_excluded_finally_exit_1(self):
+        code, report, _ = self.run_seeds("id,note\nr5,key trial\nr4,\n")
+        self.assertEqual(code, 1)
+        self.assertIn("Seeds: 0 of 2 included in the final set.", report)
+        self.assertIn("| r5 | key trial | exclude | exclude | exclude | Blocking: excluded in the "
+                      "final decision |", report)
+        self.assertIn("| r4 |  | exclude | include | exclude | Blocking:", report)
+
+    def test_seed_excluded_by_one_screener_is_a_note(self):
+        code, report, _ = self.run_seeds("id\nr3\n")
+        self.assertEqual(code, 0)
+        self.assertIn("| r3 |  | include | exclude | include | excluded by one screener", report)
+
+    def test_seed_missing_from_screened_set_exit_1(self):
+        code, report, _ = self.run_seeds("id\nr1\nr99\n")
+        self.assertEqual(code, 1)
+        self.assertIn("Seeds: 1 of 2 included in the final set.", report)
+        self.assertIn("| r99 |  | — | — | — | Blocking: seed not in the screened set: the search "
+                      "missed it |", report)
+
+    def test_bad_seed_header_exit_2(self):
+        code, _, stderr = self.run_seeds("study\nr1\n")
+        self.assertEqual(code, 2)
+        self.assertIn("study", stderr)
+
+    def test_duplicate_seed_id_exit_2(self):
+        code, _, stderr = self.run_seeds("id\nr1\nr1\n")
+        self.assertEqual(code, 2)
+        self.assertIn("line 3", stderr)
+
+    def test_empty_seed_file_exit_2(self):
+        code, _, stderr = self.run_seeds("id\n")
+        self.assertEqual(code, 2)
+        self.assertIn("seeds.csv", stderr)
+
+    def test_unreadable_seed_file_exit_2(self):
+        code, report, stderr = self.run_cells(SMALL_TABLE, "--seeds", self.path("absent.csv"))
+        self.assertEqual((code, report), (2, ""))
+        self.assertIn("absent.csv", stderr)
+
+
+class RecheckSample(Base):
+    CELLS = (2, 3, 3, 10)
+    ADJUDICATED_EXCLUSIONS = {"r3", "r4", "r5", "r6"}
+    OTHER_EXCLUSIONS = {f"r{number}" for number in range(9, 19)}
+
+    def run_sample(self, size, *options):
+        adjudicated = self.write("adj.csv", "id,decision\nr3,exclude\nr4,exclude\nr5,exclude\n"
+                                            "r6,exclude\nr7,include\nr8,include\n")
+        return self.run_cells(self.CELLS, "--adjudicated", adjudicated,
+                              "--recheck-sample", str(size), "--recheck-out", self.path("recheck.csv"),
+                              *options)
+
+    def sampled_rows(self):
+        with open(self.path("recheck.csv"), encoding="utf-8", newline="") as recheck_file:
+            return list(csv.reader(recheck_file))
+
+    def sampled_ids(self):
+        return {row[0] for row in self.sampled_rows()[1:]}
+
+    def test_sample_is_deterministic_for_a_seed(self):
+        self.run_sample(6, "--recheck-seed", "7")
+        first_draw = self.sampled_rows()
+        self.run_sample(6, "--recheck-seed", "7")
+        self.assertEqual(self.sampled_rows(), first_draw)
+        self.assertEqual(len(first_draw) - 1, 6)
+
+    def test_adjudicated_exclusions_drawn_first(self):
+        self.run_sample(3)
+        self.assertLessEqual(self.sampled_ids(), self.ADJUDICATED_EXCLUSIONS)
+        _, report, _ = self.run_sample(6)
+        sampled = self.sampled_ids()
+        self.assertLessEqual(self.ADJUDICATED_EXCLUSIONS, sampled)
+        self.assertEqual(len(sampled & self.OTHER_EXCLUSIONS), 2)
+        self.assertIn("Sampled 6 of 14 final exclusions (adjudicated exclusion: 4, near miss: 0, "
+                      "other exclusion: 2).", report)
+
+    def test_size_larger_than_exclusions_takes_all_with_note(self):
+        _, report, _ = self.run_sample(50)
+        self.assertEqual(len(self.sampled_rows()) - 1, 14)
+        self.assertIn("Requested 50; only 14 final exclusions exist", report)
+
+    def test_csv_header_and_empty_recheck_column(self):
+        screener_a = self.write("a.csv", "id,decision,reason\nr1,exclude,wrong population\n"
+                                         "r2,include,\n")
+        screener_b = self.write("b.csv", "id,decision\nr1,exclude\nr2,include\n")
+        _, report, _ = self.run_main(screener_a, screener_b, "--recheck-sample", "5",
+                                     "--recheck-out", self.path("recheck.csv"))
+        self.assertEqual(self.sampled_rows(), [
+            ["id", "screener_a", "screener_b", "final", "reason_a", "reason_b", "recheck_decision"],
+            ["r1", "exclude", "exclude", "exclude", "wrong population", "", ""]])
+        self.assertIn("A second reader re-screens these exclusions blind", report)
+
+    def test_unresolved_conflicts_not_sampled(self):
+        self.run_cells(self.CELLS, "--recheck-sample", "50",
+                       "--recheck-out", self.path("recheck.csv"))
+        self.assertEqual(self.sampled_ids(), self.OTHER_EXCLUSIONS)
+
+    def test_recheck_does_not_change_exit_status(self):
+        unresolved = self.write("adj.csv", "id,decision\nr3,include\n")
+        without_sample, _, _ = self.run_cells(SMALL_TABLE, "--adjudicated", unresolved)
+        with_sample, _, _ = self.run_cells(SMALL_TABLE, "--adjudicated", unresolved,
+                                           "--recheck-sample", "2")
+        self.assertEqual((without_sample, with_sample), (1, 1))
+
+    def test_negative_sample_size_exit_2(self):
+        code, report, stderr = self.run_sample(-1)
+        self.assertEqual((code, report), (2, ""))
+        self.assertIn("--recheck-sample", stderr)
+
+    def test_unwritable_recheck_csv_exit_2(self):
+        code, _, stderr = self.run_cells(self.CELLS, "--recheck-sample", "2",
+                                         "--recheck-out", self.workdir.name)
+        self.assertEqual(code, 2)
+        self.assertIn("cannot write output", stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

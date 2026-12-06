@@ -1,39 +1,37 @@
 """Compare two consolidated reviews of the same manuscript (before and after revision).
 
 Each argument is a workspace consolidated by consolidate_review.py. Issues from the earlier
-review are matched to the later one by quote overlap or by title/problem wording; line numbers
-are not used, because revision moves lines.
+review are matched to the later one by issue_matching.py (quote overlap or title/problem wording;
+line numbers are not used, because revision moves lines).
 
     python diff_review.py review/2026-09-28 review/2026-10-15
 
-Writes <new>/diff.md and prints a summary: resolved, still open, not re-checked, new on revised
-text, raised late on unchanged text (the later cluster's "late" flag, set by consolidate_review.py
-when it knew the earlier workspace), and score changes. Issues whose raising roles did not run in
-the later review are reported as not re-checked, never as resolved. Exit status 1 if any earlier
-critical or major issue is still open or not re-checked; 2 on a usage error, a workspace without
-a readable findings_final.json (run consolidate_review.py on it first), or a diff.md that cannot
-be written (one line on stderr).
-
-kata() is also the word set consolidate_review.py clusters by.
+Writes <new>/diff.md and prints a summary: resolved, dropped without a text change, still open,
+not re-checked, new on revised text, raised late on unchanged text (the later cluster's "late"
+flag, set by consolidate_review.py when it knew the earlier workspace), and score changes. Issues
+whose raising roles did not run in the later review are reported as not re-checked, never as
+resolved. An issue that no longer appears although the passage it quoted is unchanged in the
+later workspace's frozen manuscript.md is reported as dropped without a text change, not as
+resolved; without a readable frozen copy the check is skipped with a one-line note. Readiness and the
+decision are reported as consolidate_review.py judged them. Exit status 1 if any earlier critical
+or major issue is still open or not re-checked; 2 on a usage error, a workspace without a readable
+findings_final.json (run consolidate_review.py on it first), or a diff.md that cannot be written
+(one line on stderr). Issues dropped without a text change do not change the exit status:
+that section is for the author to check.
 """
 
 import json
 import os
-import re
 import sys
-from typing import NamedTuple
 
-from review_schema import BERKAS_FINAL
-from verify_quotes import normal
+from issue_matching import cocokkan, kata, sama  # noqa: F401  kata, sama re-exported for old callers
+from review_schema import BERKAS_FINAL, RANK
 
 SERIUS = ("critical", "major")
-
-
-class Pencocokan(NamedTuple):
-    selesai: list
-    terbuka: list
-    belum: list
-    muncul: list
+NASKAH_BEKU = "manuscript.md"
+PERINGATAN_TANPA_UBAHAN = ("The passage these issues quote is unchanged in the revision; resolved "
+                           "only if the revision added evidence elsewhere. Check before counting it "
+                           "as fixed.")
 
 
 class BelumDikonsolidasi(Exception):
@@ -45,22 +43,21 @@ class BelumDikonsolidasi(Exception):
 def muat(ws):
     try:
         with open(os.path.join(ws, BERKAS_FINAL), encoding="utf-8") as f:
-            return json.load(f)
+            final = json.load(f)
     except (OSError, ValueError) as e:
         raise BelumDikonsolidasi(ws) from e
+    if not isinstance(final, dict):
+        raise BelumDikonsolidasi(ws)
+    return final
 
 
-def kata(t):
-    return {w for w in re.findall(r"[a-z]{4,}", t.lower())}
-
-
-def sama(a, b):
-    qa, qb = normal(a.get("quote", "")).lower(), normal(b.get("quote", "")).lower()
-    if len(qa) >= 12 and len(qb) >= 12 and (qa in qb or qb in qa):
-        return True
-    ka = kata(a["title"] + " " + a.get("problem", ""))
-    kb = kata(b["title"] + " " + b.get("problem", ""))
-    return a.get("dimension") == b.get("dimension") and bool(ka and kb) and len(ka & kb) / len(ka | kb) >= 0.35
+def baris_revisi(ws):
+    """The frozen manuscript's lines, or None when it is missing or unreadable (main notes it)."""
+    try:
+        with open(os.path.join(ws, NASKAH_BEKU), encoding="utf-8") as f:
+            return f.read().splitlines()
+    except (OSError, UnicodeDecodeError):
+        return None
 
 
 def siap(r):
@@ -79,7 +76,11 @@ def main(argv):
     except BelumDikonsolidasi as e:
         print(f"diff_review: {e}", file=sys.stderr)
         return 2
-    cocok = cocokkan(lama, baru)
+    baris_baru = baris_revisi(argv[1])
+    if baris_baru is None:
+        print(f"note: {os.path.join(argv[1], NASKAH_BEKU)} missing or unreadable; "
+              "dropped-without-a-text-change check skipped")
+    cocok = cocokkan(lama, baru, baris_baru)
     L = [f"# Re-review: {argv[0]} -> {argv[1]}", "",
          f"Decision: **{lama['decision']}** -> **{baru['decision']}**", "",
          f"Submission readiness: **{siap(lama)}** -> **{siap(baru)}**", ""]
@@ -90,30 +91,22 @@ def main(argv):
     except OSError as e:
         print(f"diff_review: cannot write {e.filename}: {e.strerror}", file=sys.stderr)
         return 2
-    serius = [a for a in [a for a, _ in cocok.terbuka] + cocok.belum if a["severity"] in SERIUS]
+    print(ringkasan(lama, baru, cocok, os.path.join(argv[1], "diff.md")))
+    return 1 if serius_tersisa(cocok) else 0
+
+
+def serius_tersisa(cocok):
+    return [a for a in [a for a, _ in cocok.terbuka] + cocok.belum if a["severity"] in SERIUS]
+
+
+def ringkasan(lama, baru, cocok, laporan):
     lambat = sum(1 for b in cocok.muncul if b.get("late"))
-    print(f"{lama['decision']} -> {baru['decision']}: {len(cocok.selesai)} resolved, "
-          f"{len(cocok.terbuka)} still open, {len(cocok.belum)} not re-checked, "
-          f"{len(cocok.muncul)} new ({lambat} raised late); "
-          f"{len(serius)} critical/major unresolved\n"
-          f"report: {os.path.join(argv[1], 'diff.md')}")
-    return 1 if serius else 0
-
-
-def cocokkan(lama, baru):
-    muncul = list(baru["clusters"])
-    dijalankan = set(baru.get("roles_run") or {r for c in baru["clusters"] for r in c["roles"]})
-    selesai, terbuka, belum = [], [], []
-    for a in lama["clusters"]:
-        pasangan = next((b for b in muncul if sama(a, b)), None)
-        if pasangan:
-            terbuka.append((a, pasangan))
-            muncul.remove(pasangan)
-        elif set(a["roles"]) & dijalankan:
-            selesai.append(a)
-        else:
-            belum.append(a)  # no role that raised it ran again, so it cannot count as resolved
-    return Pencocokan(selesai, terbuka, belum, muncul)
+    return (f"{lama['decision']} -> {baru['decision']}: {len(cocok.selesai)} resolved, "
+            f"{len(cocok.terbuka)} still open, {len(cocok.belum)} not re-checked, "
+            f"{len(cocok.muncul)} new ({lambat} raised late); "
+            f"dropped without a text change: {len(cocok.tanpa_ubahan)}; "
+            f"{len(serius_tersisa(cocok))} critical/major unresolved\n"
+            f"report: {laporan}")
 
 
 def bagian_skor(lama, baru, jumlah_selesai):
@@ -139,6 +132,7 @@ def bagian_isu(cocok):
     lambat = [b for b in cocok.muncul if b.get("late")]
     return (["", f"## Resolved ({len(cocok.selesai)})", ""]
             + [f"- [{a['severity']}] {a['title']}" for a in cocok.selesai]
+            + bagian_tanpa_ubahan(cocok.tanpa_ubahan)
             + ["", f"## Still open ({len(cocok.terbuka)})", ""]
             + [f"- [{a['severity']} -> {b['severity']}] {b['title']} (now L{b['line']})"
                for a, b in cocok.terbuka]
@@ -151,6 +145,13 @@ def bagian_isu(cocok):
             + ["", f"## Raised late on unchanged text ({len(lambat)}): not counted unless "
                "critical", ""]
             + [f"- [{b['severity']}] {b['title']} (L{b['line']})" for b in lambat])
+
+
+def bagian_tanpa_ubahan(klaster):
+    urut = sorted(klaster, key=lambda a: RANK[a["severity"]])
+    return (["", f"## Dropped without a text change ({len(klaster)})", ""]
+            + ([PERINGATAN_TANPA_UBAHAN, ""] if klaster else [])
+            + [f"- [{a['severity']}] {a['title']} (roles: {', '.join(a['roles'])})" for a in urut])
 
 
 if __name__ == "__main__":

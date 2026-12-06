@@ -1,9 +1,11 @@
 """Body lines of a Markdown manuscript: what the checks read, without the reference list,
 blockquotes (`>`), headings, or HTML comments (which may span lines).
 
-Shared by check_claims.py (claim_check/) and recheck_statistics.py (statistics_recheck/). The
+Shared by check_claims.py (claim_check/), recheck_statistics.py (statistics_recheck/),
+check_numbers.py (number_provenance/), and changed_citations.py (citation_recheck/). The
 reference list starts at the same heading verify_references.find_section recognises, so the
-body here and the entries from verify_references.load_entries never overlap.
+body here and the entries from verify_references.load_entries never overlap. body_paragraphs
+groups consecutive non-blank body lines.
 """
 
 import re
@@ -34,6 +36,17 @@ def body_lines(lines: list[str]) -> list[BodyLine]:
         is_table = text.lstrip().startswith("|")
         body.append(BodyLine(number, text, abstract_level is not None, is_table))
     return body
+
+
+def body_paragraphs(body: list[BodyLine]) -> list[list[BodyLine]]:
+    paragraphs, current = [], []
+    for line in body:
+        if line.text.strip():
+            current.append(line)
+        elif current:
+            paragraphs.append(current)
+            current = []
+    return paragraphs + [current] if current else paragraphs
 
 
 def _reference_start(lines: list[str]) -> int:

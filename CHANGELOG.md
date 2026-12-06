@@ -8,6 +8,46 @@ No git tags exist for versions up to 1.12.0. They were reconstructed from the co
 the version bumps in `plugin.json`. From the next release on, each version is tagged `vX.Y.Z`,
 which `install.py update --ref vX.Y.Z` can install.
 
+## [1.17.0] — 2026-12-06
+
+### Added
+- `research-integrity/scripts/check_numbers.py`: every number in the manuscript body must match a
+  value in the results files, allowing for rounding, percent against proportion, decimal commas,
+  and either minus sign; years, small integers, citations, cross-references, DOIs, versions, and
+  code are skipped. Unmatched numbers in the Abstract, tables, and Results are heavy, elsewhere
+  light; `<!-- numbers: ignore -->` marks a paragraph of literature numbers.
+- `research-integrity/scripts/changed_citations.py`: after a revision, lists reference entries
+  added, changed, and removed, and writes a reduced manuscript holding only the paragraphs whose
+  citations need re-checking, which `verify_references.py`, `check_retractions.py`, and
+  `check_claims.py` read unchanged.
+- `manuscript-review/scripts/calibration/` (`plant_defects.py`, `score_planted.py`) and
+  `references/panel-calibration.md`: plant known defects (number mismatch, direction flip,
+  overclaim, leakage, unsupported generalisation, sample-size mismatch, inconsistent p-value) in a
+  copy of a manuscript, run the panel on it blind, and score which defects each role caught.
+- `manuscript-review` concession guard: in a re-review, an earlier issue whose quoted passage is
+  unchanged in the revision is listed as "Dropped without a text change", not as resolved; the
+  five reviewer agents resolve an earlier issue only when the text changed or evidence was added,
+  never on the response letter's argument alone.
+- `scientific-article-writing/scripts/check_response.py`: the response letter against the
+  revision. Every reviewer comment answered, every cited line or section really changed, every
+  quoted new passage present in the revision and new; tables (EN or ID headers) and one heading
+  per comment are both read.
+- `screening_agreement.py`: `--seeds` (known includes must survive screening; a missed or excluded
+  seed is blocking) and `--recheck-sample N` (a reproducible sample of final exclusions, near
+  misses first, written for a blind second reading).
+- `manuscript-proofreading/scripts/style_profile.py` (`build`, `check`): a profile measured from
+  the author's own pre-AI texts (sentence length and its variation, paragraph length, hedges,
+  boosters, transitions, reporting verbs, first person, em dashes, citation style, passive voice,
+  marker words); a draft is compared against the author's own range with light findings only. It
+  never rewrites, and the profile stores measures, never sample text.
+
+### Changed
+- `claim_check` reads PDFs with `pdftotext` in reading order instead of `-layout`, which
+  interleaved the two columns of journal pages on one line; delete old `.txt` caches to benefit.
+- `claim_check` exports its citation finder, sentence splitter, content-word filter, and source
+  reader for other skills' checkers; `diff_review` matching moved to `issue_matching.py`
+  (`diff_review` still re-exports `kata` and `sama`).
+
 ## [1.16.0] — 2026-12-06
 
 ### Added

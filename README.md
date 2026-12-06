@@ -51,7 +51,17 @@ python diff_review.py review/2026-10-01 review/2026-10-20      # after revision:
 In a re-review, `impact_review.py` leaves `previous.json` in the new workspace. Reviewers then
 re-check the earlier issues first and judge every claim the revision made stronger; consolidation
 counts a new issue raised on text the revision did not touch only if it is critical, so the
-goalposts do not move between rounds.
+goalposts do not move between rounds. The reverse also holds: an earlier issue whose quoted
+passage is still unchanged is reported as "dropped without a text change", not resolved, because
+a reviewer talked out of an issue by the response letter has not seen it fixed.
+
+To find out whether the panel catches errors at all, plant known defects in a copy and score it:
+
+```bash
+python calibration/plant_defects.py paper.md --out calib/seed1 --seed 1 --count 5   # planted copy + key.json
+# run the panel on calib/seed1/manuscript.md from a workspace that does not contain key.json
+python calibration/score_planted.py calib/seed1/key.json review/calib-seed1          # caught per defect, type, role
+```
 
 The reviewer roles ship as plugin agents (`review-editor`, `review-methods`, `review-domain`,
 `review-presentation`, `review-devils-advocate`) so they can run in parallel and independently.
@@ -83,7 +93,14 @@ reconcile its own counts, here `report_audit.py` does it and refuses an audit th
 ```bash
 python check_manuscript_en.py paper.md
 python periksa_gaya.py bab_02.md
+python style_profile.py build my_2019_paper.pdf thesis_ch2.docx essay.md --out my_style.json
+python style_profile.py check draft.md --profile my_style.json
 ```
+
+`style_profile.py` measures the author's own writing from texts written before AI tools
+(sentence length and its variation, transitions, hedges, citation style, passive voice, marker
+words) and reports where a draft falls outside that range. Light findings only: it is a checker,
+not a rewriter, and the profile keeps measures, never the sample text.
 
 ### Thesis export (Python 3.10+, pandoc)
 
@@ -124,6 +141,8 @@ python check_claims.py build naskah.md --sources Referensi/ --out claims/    # c
 python check_claims.py report claims/                                        # after verdicts are filled in
 python recheck_statistics.py naskah.md                                       # p from t/F/χ²/z/r, proportions from counts
 python recheck_statistics.py --grim 3.47 20                                  # mean of integer data
+python check_numbers.py naskah.md --results Hasil_1.md results/              # every number traced to a results file
+python changed_citations.py naskah_v1.md naskah_v2.md --out recheck.md       # after revision: only changed citations
 ```
 
 `check_retractions.py` reads OpenAlex `is_retracted` and Crossref update notices for every cited
@@ -131,7 +150,11 @@ DOI. `check_claims.py` pairs each citing sentence with the three closest passage
 (`pdftotext` when installed, otherwise a `.txt` next to the PDF); the judge fills the verdicts, and
 high-priority claims (abstract, numbers, gaps, comparisons) plus a fixed one-in-ten sample must be
 judged. `recheck_statistics.py` flags p-values that do not follow from their test statistic and
-decision errors across .05; `manuscript-review` runs it into `machine.json`.
+decision errors across .05; `manuscript-review` runs it into `machine.json`. `check_numbers.py`
+matches every number in the body to a results file, allowing for rounding and percent against
+proportion; an unmatched number in the Abstract, a table, or Results is heavy. `changed_citations.py`
+writes a reduced manuscript with only the citations a revision added or changed, so the three
+checks above re-run on what changed.
 
 ### Literature search and screening (Python 3.10+, standard library only)
 
@@ -139,14 +162,19 @@ decision errors across .05; `manuscript-review` runs it into `machine.json`.
 python search_literature.py cites <DOI or OpenAlex W-id> --log search_log.md --library refs.bib
 python search_literature.py search "deep learning ECG versus standard ECG measurements" --from-year 2018 --log search_log.md
 python screening_agreement.py screenerA.csv screenerB.csv --conflicts conflicts.csv
-python screening_agreement.py screenerA.csv screenerB.csv --adjudicated adjudicated.csv --prisma counts.json
+python screening_agreement.py screenerA.csv screenerB.csv --adjudicated adjudicated.csv --prisma counts.json \
+    --seeds seeds.csv --recheck-sample 20 --recheck-out recheck.csv
+python check_response.py response.md --old v1.md --new v2.md --comments reviewer_comments.md
 ```
 
 `search_literature.py` queries OpenAlex (search, forward citations, references), appends a
 PRISMA-S-style row to the search log, marks works already in your library, flags retracted works,
 and with `--cache` reuses responses for 90 days. `screening_agreement.py` gives observed agreement, Cohen's kappa,
 and PABAK for two independent screeners, writes conflicts for adjudication, and checks that the
-PRISMA 2020 flow counts add up.
+PRISMA 2020 flow counts add up; known includes (`--seeds`) must survive screening, and a
+reproducible sample of exclusions (`--recheck-sample`) goes to a blind second reader.
+`check_response.py` checks a response letter against the revision: every reviewer comment
+answered, every cited line or section really changed, every quoted new passage present and new.
 
 ## Install
 
@@ -317,7 +345,17 @@ ditarik; `check_claims.py build` lalu `report` memasangkan setiap kalimat bersit
 petikan terdekat dari PDF sumbernya untuk dinilai; `recheck_statistics.py` menghitung ulang nilai
 p dari statistik uji dan proporsi dari hitungannya; `search_literature.py` mencatat setiap
 pencarian OpenAlex ke log; `screening_agreement.py` menghitung kappa dan PABAK dua penyaring
-untuk tinjauan sistematis. Contoh perintahnya ada di bagian versi Inggris.
+untuk tinjauan sistematis, memeriksa studi benih (`--seeds`), dan menarik sampel eksklusi untuk
+dibaca ulang (`--recheck-sample`). `check_numbers.py` menelusuri setiap angka naskah ke berkas
+hasil; `changed_citations.py` menyisakan sitasi yang berubah sesudah revisi untuk diperiksa ulang;
+`check_response.py` mencocokkan surat tanggapan dengan revisinya (setiap komentar dijawab, setiap
+baris atau kutipan yang disebut memang berubah). Contoh perintahnya ada di bagian versi Inggris.
+
+**Telaah dan gaya.** Dalam telaah ulang, isu lama yang teks kutipannya tidak berubah dicatat
+"dibatalkan tanpa perubahan teks", bukan selesai. `calibration/plant_defects.py` dan
+`score_planted.py` menanam cacat yang diketahui dalam salinan naskah lalu menghitung berapa yang
+ditangkap panel. `style_profile.py` mengukur gaya penulis dari tulisannya sendiri sebelum memakai
+AI dan melaporkan bagian draf yang keluar dari rentang itu; temuan ringan saja, tanpa menulis ulang.
 
 **Ekspor skripsi.** `python ekspor_naskah.py bab/ --out Skripsi --docx --pdf` (perlu pandoc)
 menggabungkan bab Markdown dan mengekspornya ke DOCX/PDF dengan A4, margin 4-4-3-3 cm, Times New

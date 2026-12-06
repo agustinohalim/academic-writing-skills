@@ -163,7 +163,24 @@ Record the ladder and the reasons in the plan.
 - **Revision:** a response file with one table per reviewer — comment (quoted in full) ·
   response · change in manuscript (section and line). Every changed claim is re-run from
   scripts; no hand-written new numbers. Thank once at the top, then go straight to substance;
-  agree when right, disagree with evidence when not.
+  agree when right, disagree with evidence when not. Before sending, check that the letter matches
+  the revision:
+
+  ```bash
+  python "${CLAUDE_SKILL_DIR}/scripts/check_response.py" response.md --old v1.md --new v2.md --comments reviewer_comments.md
+  ```
+
+  The letter may use tables (columns comment · response · change) or comment blocks (one heading
+  per comment, such as `### A1`, under optional Reviewer/Editor headings, with bold **Comment**,
+  **Response**, and optional **Change** labels), or both; Indonesian Komentar · Tanggapan ·
+  Perubahan/Lokasi are accepted, and lines starting with `>` are ignored. A block without a Change
+  label is checked on the locations its response names. Heavy: an empty response; a response that
+  claims a change but names no location; a cited line (in the revised file) with no changed line
+  within two lines; quoted new text that is not in the revision, or was already in the original; a
+  paragraph or section the response says it changed in which nothing changed; and, with
+  `--comments`, a reviewer comment no row answers. "No change" with a reason is a valid answer, and
+  a location named only for context ("as the Conclusion already states") is light. A response letter that promises a change the
+  manuscript does not contain is the fastest way to lose a reviewer's trust in the second round.
 
 ## When to stop and ask
 
@@ -182,5 +199,6 @@ target journal, author order, or submit/withdraw decisions; new data needs.
 - `references/genre-patterns.md` — skeleton and transferable moves of accepted papers per genre; blame the procedure, not the people
 - `references/systematic-review.md` — protocol, two independent screeners (human and agent), kappa and PABAK, PRISMA 2020 flow arithmetic, risk-of-bias tools
 - `scripts/search_literature.py` — logged OpenAlex search, forward citations, and references, marked against your library
-- `scripts/screening_agreement.py` — agreement between two screeners, conflicts for adjudication, PRISMA counts check
+- `scripts/screening_agreement.py` — agreement between two screeners, conflicts for adjudication, PRISMA counts check, seed studies, near-miss recheck sample
+- `scripts/check_response.py` — response letter against the revision: every comment answered, every cited line and quote really changed
 - `journal-targeting/references/sources.md` — Elsevier Researcher Academy modules (research design, manuscript preparation, writing skills, finding a journal) mapped to the stages above

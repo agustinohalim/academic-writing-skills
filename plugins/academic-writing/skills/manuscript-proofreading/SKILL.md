@@ -78,6 +78,33 @@ for Indonesian, `KATA_MESIN` in `check_manuscript_en.py` for English — not int
 replace the Indonesian rule file with a translated English list; Indonesian machine prose has its
 own patterns.
 
+### Your own style as the yardstick (optional)
+
+```bash
+python "${CLAUDE_SKILL_DIR}/scripts/style_profile.py" build paper2021.docx thesis_ch2.md essay.pdf --out my_style.json
+python "${CLAUDE_SKILL_DIR}/scripts/style_profile.py" check draft.md --profile my_style.json
+```
+
+The pattern lists above say what machine prose looks like in general. A style profile says what
+**your** prose looks like, measured from texts you wrote yourself before AI tools were involved:
+sentence length and how much it varies, paragraph length, hedges, boosters, sentence-initial
+transitions, reporting verbs, first person, em dashes, narrative versus parenthetical citations,
+passive voice (English), and a list of machine-prose marker words. `check` compares a draft with
+the range across your samples and lists where it falls outside: a rhythm more uniform than any of
+your texts, transitions at a rate you never reach, marker words you never use. Light findings
+only; exit 0 whenever it runs.
+
+It is a checker, not a rewriter: it never edits a file and never proposes a replacement sentence,
+because rewriting toward a profile is how a humanizer works, and the author revises in their own
+words. Use only samples you wrote without AI assistance — a profile built from AI-assisted text
+measures the thing it is meant to catch. At least three samples and 3000 words; fewer gives a
+warning, because the range is too thin to mean much. The profile stores measures and file names,
+never sample text, so it can be kept with the project. `.docx` is read directly; `.pdf` needs
+`pdftotext` (else give a `.txt`); in both, and in `.txt`, running headers, page numbers, headings,
+and table cells are dropped before measuring. English and Indonesian are detected automatically.
+The narrative-citation share compares like with like only when samples and draft use the same
+citation style; a numbered journal paper has no narrative citations to compare.
+
 ## Output
 
 Small edits (≤ 10, no content change): edit directly, then list each change — line,
@@ -101,3 +128,4 @@ Re-run the checkers afterwards. Rebuild derived files (`.docx`, `.pptx`, PDF) fr
 - `references/en/academic-english.md` — numbers, tenses, terminology, claims, tone
 - `references/en/related-tools.md` — other open checkers and agent skills, what each is good for, conflicts with research conventions
 - `scripts/check_manuscript_en.py`, `scripts/check_grammar_lt.py`, `scripts/periksa_gaya.py`, `scripts/pola/claudish_id.json`
+- `scripts/style_profile.py` (with `scripts/profil_gaya/`) — your own style profile, light findings only

@@ -86,7 +86,7 @@ def _extract_pdf_text(pdf_path: str, text_path: str) -> None:
     if not shutil.which("pdftotext"):
         raise PdfTextUnavailable(PDFTOTEXT_MISSING)
     try:
-        completed = subprocess.run(["pdftotext", "-layout", pdf_path, "-"], capture_output=True,
+        completed = subprocess.run(["pdftotext", pdf_path, "-"], capture_output=True,
                                    timeout=PDFTOTEXT_TIMEOUT, check=True)
     except subprocess.TimeoutExpired as error:
         raise PdfTextUnavailable(f"pdftotext timed out after {PDFTOTEXT_TIMEOUT} s; "
