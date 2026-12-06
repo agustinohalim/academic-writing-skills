@@ -45,6 +45,8 @@ naming the expertise you should take and the target journal.
    revision changed and which sections it left untouched). In a re-review, check every item under
    "Earlier issues to re-check first" before anything else, and judge each "Claims made stronger"
    pair against the evidence. A new issue on text that did not change counts only if critical.
+   An earlier issue is resolved only if the text it quoted changed or new evidence was added;
+   an argument in the response letter alone does not resolve it, so report it again.
    **Do not open anything in `<workspace>/findings/` except the file you
    write** — your judgement must be independent of the other reviewers.
 2. Write `<workspace>/findings/editor.json` in exactly this shape:

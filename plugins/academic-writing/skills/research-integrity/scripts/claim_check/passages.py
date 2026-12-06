@@ -1,5 +1,6 @@
 """Candidate passages of a source for one claim: ~80-word windows ranked by shared content
-words and numbers."""
+words and numbers. content_words (4+ letters, English stopwords dropped) is also what
+scientific-article-writing's response check uses to pair reviewer comments with responses."""
 
 import re
 from typing import NamedTuple
@@ -24,7 +25,7 @@ class Passage(NamedTuple):
 
 
 def top_passages(claim: str, pages: list[str], keep: int = 3) -> list[Passage]:
-    claim_words, claim_numbers = _content_words(claim), _numbers(claim)
+    claim_words, claim_numbers = content_words(claim), _numbers(claim)
     scored = [Passage(page, window, _score(window, claim_words, claim_numbers))
               for page, page_text in enumerate(pages, 1) for window in _windows(page_text)]
     matching = [passage for passage in scored if passage.score > 0]
@@ -32,7 +33,7 @@ def top_passages(claim: str, pages: list[str], keep: int = 3) -> list[Passage]:
 
 
 def _score(window: str, claim_words: set[str], claim_numbers: set[str]) -> int:
-    shared_words = claim_words & _content_words(window)
+    shared_words = claim_words & content_words(window)
     shared_numbers = claim_numbers & _numbers(window)
     return len(shared_words) + NUMBER_WEIGHT * len(shared_numbers)
 
@@ -46,7 +47,7 @@ def _windows(page_text: str) -> list[str]:
     return windows
 
 
-def _content_words(text: str) -> set[str]:
+def content_words(text: str) -> set[str]:
     return {word for word in CONTENT_WORD.findall(text.lower()) if word not in STOPWORDS}
 
 

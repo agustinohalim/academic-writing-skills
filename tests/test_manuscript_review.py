@@ -18,6 +18,7 @@ CHECK = os.path.join(SKILLS, "manuscript-proofreading", "scripts", "check_manusc
 sys.path.insert(0, REVIEW)
 import claim_strength  # noqa: E402
 import diff_review  # noqa: E402
+import issue_matching  # noqa: E402
 
 MANUSCRIPT = """# Label definitions decide whether evaluation conclusions transfer
 
@@ -63,6 +64,10 @@ def role_file(ws, role, findings, score=3):
         "findings": findings}
     with open(os.path.join(ws, "findings", role + ".json"), "w", encoding="utf-8") as f:
         json.dump(data, f)
+
+
+RETITLED = MANUSCRIPT.replace("# Label definitions decide whether evaluation conclusions transfer",
+                              "# Evaluation conclusions depend on how labels are defined")
 
 
 class ReviewFlow(unittest.TestCase):
@@ -134,7 +139,7 @@ class ReviewFlow(unittest.TestCase):
         role_file(ws1, "domain", [finding("Pooled target claim unsupported",
                                           "A pooled target builds regional base rates into the label.", line=22)])
         self.consolidate(ws1)
-        ws2 = self.prepare("r2")
+        ws2 = self.prepare("r2", Impact.revise(self, RETITLED))
         role_file(ws2, "editor", [])  # editor ran again and no longer raises the title
         role_file(ws2, "domain", [finding("Pooled target claim still unsupported",
                                           "A pooled target builds regional base rates into the label.", line=22)])
@@ -269,7 +274,7 @@ class Readiness(unittest.TestCase):
         self.editor(ws1, findings=[finding("Title too narrow", "Label definitions decide whether evaluation")])
         self.others(ws1)
         self.consolidate(ws1)
-        ws2 = self.prepare("r2")
+        ws2 = self.prepare("r2", src=Impact.revise(self, RETITLED))
         self.editor(ws2)
         self.others(ws2)
         self.consolidate(ws2)
@@ -556,6 +561,85 @@ class LateFindings(unittest.TestCase):
         self.assertIn("2 new (1 raised late)", r.stdout)
 
 
+class ConcessionGuard(unittest.TestCase):
+    """An earlier issue whose quoted passage is unchanged is dropped, not resolved."""
+
+    setUp, tearDown = Readiness.setUp, Readiness.tearDown
+    prepare, editor, consolidate = Readiness.prepare, Readiness.editor, Readiness.consolidate
+    revise, full_panel = Impact.revise, LateFindings.full_panel
+
+    def rereview(self, src=None):
+        ws1 = self.full_panel("r1", {"domain": [finding("Pooled target claim unsupported", DISCUSSION)]})
+        self.consolidate(ws1)
+        ws2 = self.full_panel("r2", src=src)
+        self.consolidate(ws2)
+        return ws2, run(os.path.join(REVIEW, "diff_review.py"), ws1, ws2)
+
+    def diff(self, ws):
+        with open(os.path.join(ws, "diff.md"), encoding="utf-8") as f:
+            return f.read()
+
+    def test_unchanged_quote_is_dropped_without_text_change_not_resolved(self):
+        ws2, r = self.rereview()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)  # a report for the author, not a gate
+        diff = self.diff(ws2)
+        self.assertIn("## Resolved (0)", diff)
+        dropped = diff.split("## Dropped without a text change (1)")[1].split("## Still open")[0]
+        self.assertIn("The passage these issues quote is unchanged in the revision", dropped)
+        self.assertIn("- [major] Pooled target claim unsupported (roles: domain)", dropped)
+        self.assertIn("0 resolved", r.stdout)
+        self.assertIn("dropped without a text change: 1", r.stdout)
+
+    def test_changed_quote_is_resolved(self):
+        ws2, r = self.rereview(src=self.revise(MANUSCRIPT.replace(DISCUSSION, REVISED_DISCUSSION)))
+        diff = self.diff(ws2)
+        self.assertIn("## Resolved (1)", diff)
+        self.assertIn("## Dropped without a text change (0)", diff)
+        self.assertNotIn("The passage these issues quote", diff)
+        self.assertIn("dropped without a text change: 0", r.stdout)
+
+    def test_serious_dropped_issues_listed_first(self):
+        minor = {"severity": "minor", "title": "Wording", "roles": ["presentation"]}
+        critical = {"severity": "critical", "title": "Leakage", "roles": ["methods"]}
+        major = {"severity": "major", "title": "Scope", "roles": ["editor"]}
+        lines = diff_review.bagian_tanpa_ubahan([minor, major, critical])
+        items = [line for line in lines if line.startswith("- ")]
+        self.assertEqual(items, ["- [critical] Leakage (roles: methods)", "- [major] Scope (roles: editor)",
+                                 "- [minor] Wording (roles: presentation)"])
+
+    def test_missing_frozen_copy_skips_guard_with_note(self):
+        self.assert_guard_skipped(os.remove)
+
+    def test_undecodable_frozen_copy_skips_guard_with_note(self):
+        def undecodable(frozen):
+            with open(frozen, "wb") as f:
+                f.write(b"\xff\xfe\x00 not utf-8 \xe9")
+        self.assert_guard_skipped(undecodable)
+
+    def assert_guard_skipped(self, spoil):
+        ws1 = self.full_panel("r1", {"domain": [finding("Pooled target claim unsupported", DISCUSSION)]})
+        self.consolidate(ws1)
+        ws2 = self.full_panel("r2")
+        self.consolidate(ws2)
+        spoil(os.path.join(ws2, "manuscript.md"))
+        r = run(os.path.join(REVIEW, "diff_review.py"), ws1, ws2)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("dropped-without-a-text-change check skipped", r.stdout.splitlines()[0])
+        diff = self.diff(ws2)
+        self.assertIn("## Resolved (1)", diff)
+        self.assertIn("## Dropped without a text change (0)", diff)
+
+    def test_matching_without_revised_lines_keeps_old_behaviour(self):
+        earlier = {"clusters": [{"title": "Pooled target claim unsupported", "severity": "major",
+                                 "dimension": "argument", "roles": ["domain"], "quote": DISCUSSION}]}
+        later = {"clusters": [], "roles_run": ["domain"]}
+        old = issue_matching.cocokkan(earlier, later)
+        self.assertEqual((len(old.selesai), old.tanpa_ubahan), (1, []))
+        guarded = issue_matching.cocokkan(earlier, later, MANUSCRIPT.splitlines())
+        self.assertEqual((guarded.selesai, len(guarded.tanpa_ubahan)), ([], 1))
+
+
 class FailurePaths(unittest.TestCase):
     """An unreadable input ends as a schema error or a one-line usage error, never a traceback."""
 
@@ -637,6 +721,16 @@ class FailurePaths(unittest.TestCase):
         self.assert_usage_error(run(os.path.join(REVIEW, "diff_review.py"), ws1, ws2),
                                 f"{ws2}: no readable findings_final.json",
                                 "run consolidate_review.py on it first")
+
+    def test_diff_rejects_findings_final_that_is_not_an_object(self):
+        ws1 = self.full_panel("r1")
+        self.consolidate(ws1)
+        ws2 = self.full_panel("r2")
+        self.consolidate(ws2)
+        with open(os.path.join(ws2, "findings_final.json"), "w", encoding="utf-8") as f:
+            f.write("[]")
+        self.assert_usage_error(run(os.path.join(REVIEW, "diff_review.py"), ws1, ws2),
+                                f"{ws2}: no readable findings_final.json")
 
 
 class ClaimStrength(unittest.TestCase):

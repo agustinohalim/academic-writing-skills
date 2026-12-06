@@ -2,6 +2,10 @@
 
 from dataclasses import dataclass, field
 
+from .controls_report import recheck_section, seeds_section
+from .recheck_sample import RecheckSample
+from .seeds import SeedResult
+
 MAYBE_NOTE = ("`maybe` counts as include for these statistics: at the title/abstract stage an unclear "
               "record goes on to full-text review rather than out.")
 PABAK_NOTE = ("PABAK is shown because kappa drops when inclusions are rare, even when the screeners "
@@ -29,11 +33,14 @@ class ScreeningSummary:
     unresolved: list[str] | None = None
     flow: dict[str, int | dict[str, int]] | None = None
     prisma_errors: list[str] = field(default_factory=list)
+    seeds: list[SeedResult] | None = None
+    recheck: RecheckSample | None = None
 
 
 def screening_report(summary):
     sections = [records_section(summary), agreement_section(summary),
-                adjudication_section(summary), prisma_section(summary)]
+                adjudication_section(summary), prisma_section(summary),
+                seeds_section(summary.seeds), recheck_section(summary.recheck)]
     return "# Screening agreement (title/abstract)\n\n" + "\n\n".join(filter(None, sections)) + "\n"
 
 

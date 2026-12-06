@@ -6,7 +6,7 @@ import itertools
 import re
 from typing import NamedTuple
 
-from manuscript_body import BodyLine
+from manuscript_body import BodyLine, body_paragraphs
 
 BOUNDARY = re.compile(r"[.!?][\"'’”)\]]*\s+(?=[\"'“‘(\[]?[A-Z0-9])")
 NO_SPLIT_AFTER = re.compile(r"(?:\b(?:e\.g|i\.e|et al|Figs?|Eqs?|vs|cf)|(?<![\w.])[A-Z])\.$")
@@ -20,18 +20,8 @@ class Sentence(NamedTuple):
 
 
 def split_sentences(body: list[BodyLine]) -> list[Sentence]:
-    return [sentence for paragraph in _paragraphs(body) for sentence in _split_paragraph(paragraph)]
-
-
-def _paragraphs(body: list[BodyLine]) -> list[list[BodyLine]]:
-    paragraphs, current = [], []
-    for line in body:
-        if line.text.strip():
-            current.append(line)
-        elif current:
-            paragraphs.append(current)
-            current = []
-    return paragraphs + [current] if current else paragraphs
+    return [sentence for paragraph in body_paragraphs(body)
+            for sentence in _split_paragraph(paragraph)]
 
 
 def _split_paragraph(paragraph: list[BodyLine]) -> list[Sentence]:

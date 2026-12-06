@@ -40,7 +40,7 @@ import sys
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 from decision_rules import jumlah_berat, kesiapan, putuskan, semua_lolos  # noqa: E402
-from diff_review import kata  # noqa: E402
+from issue_matching import kata  # noqa: E402
 from late_findings import (RuangKerjaLamaTakTerbaca, ruang_lama, tandai_klaster,  # noqa: E402
                            terhitung, terlambat)
 from review_report import Konsolidasi, tulis_laporan  # noqa: E402
