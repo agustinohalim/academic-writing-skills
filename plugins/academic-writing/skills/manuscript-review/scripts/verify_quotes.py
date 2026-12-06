@@ -16,7 +16,6 @@ def normal(t):
 
 
 def verifikasi(temuan, baris):
-    """Returns (verified, line)."""
     kutipan = normal(temuan.get("quote", ""))
     if len(kutipan) < PANJANG_KUTIPAN_MIN:
         return False, temuan.get("line")
