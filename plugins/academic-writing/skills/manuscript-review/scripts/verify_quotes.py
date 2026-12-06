@@ -16,7 +16,7 @@ def normal(t):
 
 
 def verifikasi(temuan, baris):
-    """Find the quote in the manuscript. Returns (verified, line)."""
+    """Returns (verified, line)."""
     kutipan = normal(temuan.get("quote", ""))
     if len(kutipan) < PANJANG_KUTIPAN_MIN:
         return False, temuan.get("line")

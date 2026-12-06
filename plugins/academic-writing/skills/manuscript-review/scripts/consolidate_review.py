@@ -62,9 +62,7 @@ def mirip(a, b):
 
 
 def klaster(temuan, gabungan=None):
-    """Cluster findings. Automatic rule: same passage (mirip). Optional `gabungan` is a list of
-    groups of "role:id" strings judged to be the same issue although quoted in different places
-    (written by the orchestrator after reading all role files; see SKILL.md step 4)."""
+    """Clusters findings matched by mirip() or grouped by the orchestrator's `gabungan` "role:id" lists (SKILL.md step 4)."""
     induk = list(range(len(temuan)))
 
     def akar(i):

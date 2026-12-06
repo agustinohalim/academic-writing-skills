@@ -37,7 +37,7 @@ def putuskan(kl, skor, mesin_berat):
 
 
 def kesiapan(keputusan, panel, ruang):
-    """Submission readiness: a list of (condition, passed, detail). Ready only if all pass."""
+    """Returns a list of (condition, passed, detail); ready only if all pass."""
     med = {d: v["median"] for d, v in panel.skor.items()}
     sig, ori = med.get("significance"), med.get("originality")
     kurang = [r for r in FULL_PANEL if r not in panel.peran_jalan]

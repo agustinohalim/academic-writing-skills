@@ -53,7 +53,7 @@ def hitung(baris):
 
 
 def nilai(b):
-    if b.startswith("#"):  # heading numbers ("## 2.1 …") are structure, not values
+    if b.startswith("#"):  # heading numbers are structure, not values
         b = re.sub(r"^#+\s*[\d.]*", "", b)
     hasil = []
     for m in ANGKA.findall(b):
