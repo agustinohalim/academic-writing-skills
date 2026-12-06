@@ -132,14 +132,44 @@ the panel spends time on them. Roles read `impact.md` when it exists, so they lo
 claims in unedited sections that rest on edited ones. The script catches literal leftovers only;
 a sentence that still says "improves" after the number turned negative is the roles' job.
 
-Then run the roles again (all of them, or at least the ones that raised critical or major
-issues), consolidate, then:
+`impact.md` carries two more sections:
+
+- **Earlier issues to re-check first.** Every critical and major cluster from the earlier review,
+  fixed before anyone reads the revision. Roles check these first. This is the re-review's
+  pre-committed criteria list.
+- **Claims made stronger.** Sentences whose wording moved from hedged to assertive between the
+  versions ("comparable" → "as good as", "suggests" → "shows"). For each one, either restore the
+  earlier wording or write in the revision notes why the evidence now carries the stronger claim.
+  A claim that grows during revision without new evidence is how a panel that passed one round
+  fails the next.
+
+The script also writes `previous.json` into the new workspace, naming the old one. Then run the
+roles again (all of them, or at least the ones that raised critical or major issues),
+consolidate, then:
 
 ```bash
 python "${CLAUDE_SKILL_DIR}/scripts/diff_review.py" review/<old> review/<new>
 ```
 
 Issues whose roles did not run again are reported as *not re-checked*, never as resolved.
+
+**Late issues do not move the goalposts.** When the previous workspace is known (`previous.json`,
+or `consolidate_review.py <new> --previous <old>`), consolidation marks a new issue *late* when
+its quoted passage was already in the manuscript, unchanged, when the earlier **full** panel read
+it, and no earlier issue matches it. Late major and minor issues are listed in their own section
+and do not count toward the decision or readiness. Late **critical** issues still count: a wrong
+main claim is wrong whenever it is spotted. Without this rule each panel round can find
+something new in text nobody touched, so the decision moves for reasons unrelated to the
+revision, and the author is drawn into round after round. Fix late issues when they are cheap;
+otherwise answer them in the response letter. Nothing is late against a partial earlier panel,
+because it did not read everything. Rules: `references/decision-rules.md`, "Late issues in a
+re-review". If the previous workspace cannot be read, the report says "late-finding guard not
+applied" among the schema errors and every issue counts as usual.
+
+Exit status of the three scripts: 0 done; 1 schema errors (report still written); 2 the
+workspace cannot be used (`consolidate_review.py` on a folder `prepare_review.py` did not make,
+`diff_review.py` on a workspace not consolidated yet, an earlier `findings_final.json` that cannot
+be read) or an output that cannot be written.
 
 ## What the author does with the report
 
@@ -157,8 +187,10 @@ the paper reads differently to different readers — usually a framing problem.
 
 - One model playing five roles shares one set of blind spots. Treat consensus as "likely", not
   "certain", and a clean report as "no obvious problems", not "ready".
-- The skill checks the manuscript against itself. It does not verify that references exist
-  (use Crossref/arXiv tooling), rerun analyses, or check data.
+- The skill checks the manuscript against itself. Its machine checks recompute reported test
+  statistics and proportions (`research-integrity/scripts/recheck_statistics.py`), but it does not
+  verify that references exist or are retracted, check claims against their sources (all three:
+  `research-integrity`), rerun analyses, or check data.
 - Do not upload confidential or embargoed manuscripts to external services to run this; it runs
   locally on the Markdown file.
 

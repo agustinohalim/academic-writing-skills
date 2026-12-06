@@ -11,7 +11,7 @@ generalised for anyone.
 
 | Skill | What it does |
 |---|---|
-| `research-integrity` | No number without a source, no citation from memory (a script checks every reference against Crossref and OpenAlex), claims sized to evidence. Authorship (ICMJE, CRediT), conflicts of interest, duplicate submission, Elsevier and Springer Nature AI-disclosure rules, REFORMS / TRIPOD+AI / PRISMA, and Indonesian regulation (Permendikbudristek 39/2021). |
+| `research-integrity` | No number without a source, no citation from memory (scripts check every reference against Crossref and OpenAlex, flag retracted cited works, pair each citing sentence with the cited source's text, and recompute reported p-values and proportions), claims sized to evidence. Authorship (ICMJE, CRediT), conflicts of interest, duplicate submission, Elsevier and Springer Nature AI-disclosure rules, REFORMS / TRIPOD+AI / PRISMA, and Indonesian regulation (Permendikbudristek 39/2021). |
 | `manuscript-proofreading` | Fix errors without rewriting the author's voice. Runs two checkers, then reads in layers. Indonesian: EYD Edisi V, KBBI, italic foreign terms. English: numbers, tenses, terminology, claims. |
 | `scientific-article-writing` | Research gap → plan → results files → Markdown manuscript → self-review → submission package → revision, with an approval gate at each stage. No plan until the gap is shown to be specific, still open, and new. |
 | `journal-targeting` | Where to submit so the paper lands in an indexed journal: a ladder of three or four journals chosen after the drafted results settle the contribution, fit tested against recent papers, index status verified on the official Scopus lists on the day of submission, hijacked and predatory journals ruled out, metrics read correctly (CiteScore percentile vs SJR quartile), and the path after rejection or a transfer offer. Maps Elsevier Researcher Academy modules to each stage. |
@@ -48,6 +48,11 @@ python impact_review.py review/2026-10-01 review/2026-10-20    # after revision:
 python diff_review.py review/2026-10-01 review/2026-10-20      # after revision: resolved / open / new
 ```
 
+In a re-review, `impact_review.py` leaves `previous.json` in the new workspace. Reviewers then
+re-check the earlier issues first and judge every claim the revision made stronger; consolidation
+counts a new issue raised on text the revision did not touch only if it is critical, so the
+goalposts do not move between rounds.
+
 The reviewer roles ship as plugin agents (`review-editor`, `review-methods`, `review-domain`,
 `review-presentation`, `review-devils-advocate`) so they can run in parallel and independently.
 The flow was designed after studying the review pipelines in K-Dense scientific-agent-skills,
@@ -69,8 +74,8 @@ reconcile its own counts, here `report_audit.py` does it and refuses an audit th
 ### Checkers (Python 3.10+, standard library only)
 
 - `check_manuscript_en.py` — English Markdown manuscripts: abstract numbers missing from the
-  body, citations without references and vice versa, tables/figures never cited, leftover
-  placeholders, and machine-prose patterns.
+  body, citations without references and vice versa (author-year or numbered, IEEE/Vancouver),
+  tables/figures never cited, leftover placeholders, and machine-prose patterns.
 - `check_grammar_lt.py` — optional LanguageTool grammar/spelling pass (Java 17+, `pip install language_tool_python`).
 - `periksa_gaya.py` + `pola/claudish_id.json` — Indonesian prose: essay-style openers, empty
   throat-clearing, rhetorical questions, puffery, wrong register, repeated emphasis words.
@@ -110,6 +115,38 @@ title, year, and first author agree. GARUDA and SINTA have no public API, so Ind
 not found online get a GARUDA title-search link and the exact title to search in SINTA. Books, theses, and regulations are
 routed to the catalogue or issuing body instead of failing for lacking a DOI. No e-mail is sent
 unless you pass `--mailto`.
+
+### Retractions, claims, and statistics (Python 3.10+, standard library only)
+
+```bash
+python check_retractions.py naskah.md --cache .refcache.json                 # retracted cited works are heavy
+python check_claims.py build naskah.md --sources Referensi/ --out claims/    # claim-to-source worksheet
+python check_claims.py report claims/                                        # after verdicts are filled in
+python recheck_statistics.py naskah.md                                       # p from t/F/χ²/z/r, proportions from counts
+python recheck_statistics.py --grim 3.47 20                                  # mean of integer data
+```
+
+`check_retractions.py` reads OpenAlex `is_retracted` and Crossref update notices for every cited
+DOI. `check_claims.py` pairs each citing sentence with the three closest passages of the cited PDF
+(`pdftotext` when installed, otherwise a `.txt` next to the PDF); the judge fills the verdicts, and
+high-priority claims (abstract, numbers, gaps, comparisons) plus a fixed one-in-ten sample must be
+judged. `recheck_statistics.py` flags p-values that do not follow from their test statistic and
+decision errors across .05; `manuscript-review` runs it into `machine.json`.
+
+### Literature search and screening (Python 3.10+, standard library only)
+
+```bash
+python search_literature.py cites <DOI or OpenAlex W-id> --log search_log.md --library refs.bib
+python search_literature.py search "deep learning ECG versus standard ECG measurements" --from-year 2018 --log search_log.md
+python screening_agreement.py screenerA.csv screenerB.csv --conflicts conflicts.csv
+python screening_agreement.py screenerA.csv screenerB.csv --adjudicated adjudicated.csv --prisma counts.json
+```
+
+`search_literature.py` queries OpenAlex (search, forward citations, references), appends a
+PRISMA-S-style row to the search log, marks works already in your library, flags retracted works,
+and with `--cache` reuses responses for 90 days. `screening_agreement.py` gives observed agreement, Cohen's kappa,
+and PABAK for two independent screeners, writes conflicts for adjudication, and checks that the
+PRISMA 2020 flow counts add up.
 
 ## Install
 
@@ -205,7 +242,11 @@ the reference check, and the multi-agent installer with updater follows ideas in
 code and text here are original. The rules on comparative claims and concurrent work, the
 must-cite list, and the figure plan in the article plan follow ideas in
 [google-research/paper-orchestra](https://github.com/google-research/paper-orchestra)
-(Apache 2.0); no code or prompt text is reused.
+(Apache 2.0); no code or prompt text is reused. The re-review guard against moved goalposts, the
+retraction check, the claim-to-source worksheet, claim-strength drift, the logged literature
+search, and two-screener agreement were prompted by the feature list of
+[Imbad0202/academic-research-skills](https://github.com/Imbad0202/academic-research-skills)
+(CC BY-NC 4.0); they were designed and written here from scratch, and no code or text is reused.
 
 ---
 
@@ -220,7 +261,7 @@ diumumkan supaya bisa dipakai siapa pun.
 
 | Skill | Isinya |
 |---|---|
-| `research-integrity` | Tidak ada angka tanpa asal, tidak ada sitasi dari ingatan (skrip memeriksa setiap rujukan ke Crossref dan OpenAlex), klaim sebesar buktinya. Kepengarangan (ICMJE, CRediT), konflik kepentingan, pengajuan jamak, kebijakan AI Elsevier dan Springer Nature, REFORMS / TRIPOD+AI / PRISMA, dan Permendikbudristek 39/2021. |
+| `research-integrity` | Tidak ada angka tanpa asal, tidak ada sitasi dari ingatan (skrip memeriksa setiap rujukan ke Crossref dan OpenAlex, menandai karya yang ditarik, memasangkan kalimat bersitasi dengan teks sumbernya, dan menghitung ulang nilai p serta proporsi), klaim sebesar buktinya. Kepengarangan (ICMJE, CRediT), konflik kepentingan, pengajuan jamak, kebijakan AI Elsevier dan Springer Nature, REFORMS / TRIPOD+AI / PRISMA, dan Permendikbudristek 39/2021. |
 | `manuscript-proofreading` | Memperbaiki kesalahan tanpa mengganti suara penulis. Pemeriksa otomatis dulu, lalu pembacaan berlapis. Indonesia: EYD Edisi V, KBBI, istilah asing miring. Inggris: angka, *tenses*, istilah, klaim. |
 | `scientific-article-writing` | Celah riset → rencana → berkas hasil → naskah Markdown → tinjauan mandiri → paket kirim → revisi, dengan gerbang persetujuan di tiap tahap. Rencana tidak ditulis sebelum celahnya terbukti spesifik, masih terbuka, dan baru. |
 | `journal-targeting` | Memilih jurnal agar naskah terbit di jurnal terindeks: tangga tiga–empat jurnal yang dipilih sesudah hasil yang ditulis menetapkan kontribusinya, kecocokan diuji pada naskah terbitan terbaru, status indeks diverifikasi di daftar resmi Scopus pada hari pengiriman, jurnal bajakan dan predator disingkirkan, metrik dibaca dengan benar (persentil CiteScore vs kuartil SJR), serta langkah setelah penolakan atau tawaran transfer. Memetakan modul Elsevier Researcher Academy ke tiap tahap. |
@@ -270,6 +311,13 @@ entri daftar pustaka ke Crossref dan OpenAlex. `doi_mismatch` (DOI milik karya l
 `doi_not_found` harus diperbaiki dulu. GARUDA dan SINTA tidak punya API publik, jadi entri
 Indonesia yang tidak ditemukan diberi tautan pencarian judul di GARUDA dan judul persis untuk
 dicari manual di SINTA.
+
+**Retraksi, klaim, statistik, pencarian.** `check_retractions.py` menandai karya terkutip yang
+ditarik; `check_claims.py build` lalu `report` memasangkan setiap kalimat bersitasi dengan
+petikan terdekat dari PDF sumbernya untuk dinilai; `recheck_statistics.py` menghitung ulang nilai
+p dari statistik uji dan proporsi dari hitungannya; `search_literature.py` mencatat setiap
+pencarian OpenAlex ke log; `screening_agreement.py` menghitung kappa dan PABAK dua penyaring
+untuk tinjauan sistematis. Contoh perintahnya ada di bagian versi Inggris.
 
 **Ekspor skripsi.** `python ekspor_naskah.py bab/ --out Skripsi --docx --pdf` (perlu pandoc)
 menggabungkan bab Markdown dan mengekspornya ke DOCX/PDF dengan A4, margin 4-4-3-3 cm, Times New

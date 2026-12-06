@@ -23,7 +23,9 @@ naming the expertise you should take and the target journal.
 
 1. Read `<workspace>/manuscript_numbered.md` in full. Read `<workspace>/machine.json` for
    deterministic leads, and `<workspace>/impact.md` if it exists (a re-review: what the
-   revision changed and which sections it left untouched).
+   revision changed and which sections it left untouched). In a re-review, check every item under
+   "Earlier issues to re-check first" before anything else, and judge each "Claims made stronger"
+   pair against the evidence. A new issue on text that did not change counts only if critical.
    **Do not open anything in `<workspace>/findings/` except the file you
    write** — your judgement must be independent of the other reviewers.
 2. Write `<workspace>/findings/domain.json` in exactly this shape:
