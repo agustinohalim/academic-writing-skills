@@ -53,7 +53,7 @@ carry a claim, **soften the claim or run the experiment** — do not make the se
 | 2. Results | Results files from scripts that were run; logs kept | Every number and figure in plan D has a source line |
 | 3. Outline | Section headings + one claim sentence per subsection | Each claim points to a results file |
 | 4. Draft | One section per turn. **4a** body: Methods → Results → Discussion, written without a target journal. **4b** novelty check on that body: scorecard section A (`references/pre-submission-scorecard.md`) and the gap record re-read against what the results now show. **4c** journal ladder for the contribution the body carries (`journal-targeting`). **4d** front matter for that readership: Introduction → Abstract → Title, references restyled | Section finished before the next. No journal before 4b passes (section A ≥ 11 of 16, A8 > 0); a body that fails 4b goes back to the plan, not to a journal search |
-| 5. Machine checks | `check_manuscript_en.py`, reference verification (Crossref/arXiv), quote check against PDFs, n-gram overlap | Zero heavy findings; every reference verified |
+| 5. Machine checks | `check_manuscript_en.py` (author-year and numbered citation styles), reference verification (Crossref/OpenAlex), retraction check, claim-to-source worksheet against the cited PDFs, statistics recheck (p from test statistics, proportions from counts), n-gram overlap. Scripts in `research-integrity` | Zero heavy findings; every reference verified; no retracted work cited without discussion; every `high` and `sample` claim judged |
 | 6. Self-review | Dated review file, reviewer style (`references/self-review.md`) + scorecard (`references/pre-submission-scorecard.md`) | Every critical finding closed or stated in Limitations; scorecard section A ≥ 11 of 16 and A8 > 0 |
 | 7. Package | Journal-formatted export, figures, cover letter, portal texts (`references/submission-package.md`) | Author reads the export; all co-authors approve (ICMJE item 3) |
 | 8. After submission | Status note in the manuscript head, status board, commit | Manuscript ID recorded |
@@ -180,4 +180,7 @@ target journal, author order, or submit/withdraw decisions; new data needs.
 - `references/editor-and-reviewer-criteria.md` — desk-screen and reviewer criteria, journal exclusion lists, the "solves nothing" trap
 - `references/gap-from-limitations.md` — gap from the closest papers' limitations and untested claims; proving it is still open (forward citations, dataset users, the general question); stating what is new
 - `references/genre-patterns.md` — skeleton and transferable moves of accepted papers per genre; blame the procedure, not the people
+- `references/systematic-review.md` — protocol, two independent screeners (human and agent), kappa and PABAK, PRISMA 2020 flow arithmetic, risk-of-bias tools
+- `scripts/search_literature.py` — logged OpenAlex search, forward citations, and references, marked against your library
+- `scripts/screening_agreement.py` — agreement between two screeners, conflicts for adjudication, PRISMA counts check
 - `journal-targeting/references/sources.md` — Elsevier Researcher Academy modules (research design, manuscript preparation, writing skills, finding a journal) mapped to the stages above

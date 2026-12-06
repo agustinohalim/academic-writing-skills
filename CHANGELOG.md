@@ -8,6 +8,41 @@ No git tags exist for versions up to 1.12.0. They were reconstructed from the co
 the version bumps in `plugin.json`. From the next release on, each version is tagged `vX.Y.Z`,
 which `install.py update --ref vX.Y.Z` can install.
 
+## [1.16.0] — 2026-12-06
+
+### Added
+- `research-integrity/scripts/check_retractions.py`: OpenAlex `is_retracted` and Crossref update
+  notices for every cited DOI; `retracted` is heavy, `concern` and `corrected` are listed.
+- `research-integrity/scripts/check_claims.py` (`build`, `report`): a claim-to-source worksheet
+  that pairs each citing sentence with the three closest passages of the cited PDF (`pdftotext`
+  when installed, else a `.txt` extract), with deterministic priority (abstract, numbers, gaps,
+  comparisons) and a one-in-ten sample; unjudged priority claims and `not_supported` /
+  `not_in_source` verdicts are heavy.
+- `research-integrity/scripts/recheck_statistics.py`: recomputes p from `t`, `F`, `χ²`, `z`, `r`
+  allowing for rounding, flags decision errors across .05, rechecks "A of B (x)" proportions, and
+  runs GRIM with `--grim`. `prepare_review.py` adds it to `machine.json`.
+- `scientific-article-writing/scripts/search_literature.py`: logged OpenAlex search, forward
+  citations, and references, marked against your library, retracted works flagged, optional 90-day cache (`--cache`).
+- `scientific-article-writing/scripts/screening_agreement.py` and
+  `references/systematic-review.md`: two independent screeners, Cohen's kappa and PABAK,
+  conflicts for adjudication, PRISMA 2020 flow arithmetic.
+- `manuscript-review` re-review: `impact_review.py` writes `previous.json`; reviewers re-check
+  earlier issues first and judge "claims made stronger" (claim-strength drift between versions);
+  a new issue on unchanged text counts toward the decision and readiness only if critical
+  (`decision-rules.md`, "Late issues in a re-review").
+- `check_manuscript_en.py`: numbered citation styles (IEEE, Vancouver). Missing entries and
+  never-cited entries are heavy; a first citation out of order is light.
+
+### Changed
+- `consolidate_review.py`, `impact_review.py`, and `diff_review.py` split into single-purpose
+  modules (`review_schema`, `review_workspace`, `verify_quotes`, `decision_rules`,
+  `late_findings`, `claim_strength`, `value_changes`, `review_report`); `consolidate_review`
+  re-exports the old names, so `thesis-audit/report_audit.py` and existing workflows are unchanged.
+- The review scripts exit 2 with one message when a workspace cannot be used or an output cannot
+  be written, instead of a traceback; an unreadable previous workspace turns the late-finding
+  guard off and is listed as a schema error.
+- `prepare_review.py` records a failed machine check as a light finding rather than stopping.
+
 ## [1.15.2] — 2026-12-05
 
 ### Added

@@ -5,7 +5,8 @@ Creates a folder the reviewer roles work in, so every finding can be traced to a
     <out>/manuscript.md            copy of the manuscript as reviewed (frozen)
     <out>/manuscript_numbered.md   same text with L0001| line prefixes, for citing lines
     <out>/sections.json            heading -> first/last line
-    <out>/machine.json             deterministic findings from check_manuscript_en.py
+    <out>/machine.json             deterministic findings from check_manuscript_en.py and
+                                   research-integrity's recheck_statistics.py ("statistics: ")
     <out>/findings/                one <role>.json per reviewer (written by the reviewers)
     <out>/PANEL.md                 the roles to run and the file each must write
     <out>/journal_fit.md           copy of the target journal's fit evidence (--fit), if given
@@ -29,6 +30,7 @@ import sys
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(AQUI, "..", "..", "manuscript-proofreading", "scripts"))
+sys.path.insert(0, os.path.join(AQUI, "..", "..", "research-integrity", "scripts"))
 
 ROLES = [
     ("editor", "Editor and journal fit — originality, significance, fit, the one-sentence contribution"),
@@ -51,6 +53,43 @@ def bagian(baris):
         kini["end"] = len(baris)
         hasil.append(kini)
     return hasil
+
+
+def siapkan_ruang_kerja(src, out, baris):
+    os.makedirs(os.path.join(out, "findings"))
+    shutil.copyfile(src, os.path.join(out, "manuscript.md"))
+    with open(os.path.join(out, "manuscript_numbered.md"), "w", encoding="utf-8") as f:
+        for no, b in enumerate(baris, 1):
+            f.write(f"L{no:04d}| {b}\n")
+    with open(os.path.join(out, "sections.json"), "w", encoding="utf-8") as f:
+        json.dump(bagian(baris), f, ensure_ascii=False, indent=1)
+
+
+def temuan_mesin(src):
+    return (jalankan_pemeriksa(temuan_bahasa, src, "")
+            + jalankan_pemeriksa(temuan_statistik, src, "statistics: "))
+
+
+def jalankan_pemeriksa(periksa, src, awalan):
+    try:
+        return sebagai_mesin(*periksa(src), awalan=awalan)
+    except Exception as e:  # a missing or failing checker is noted; the workspace is still built
+        return [{"line": 0, "weight": "light", "message": f"{awalan}machine check not run: {e}"}]
+
+
+def sebagai_mesin(berat, ringan, awalan=""):
+    return [{"line": no, "weight": bobot, "message": awalan + pesan}
+            for bobot, temuan in (("heavy", berat), ("light", ringan)) for no, pesan in temuan]
+
+
+def temuan_bahasa(src):
+    import check_manuscript_en as cm
+    return cm.temukan(src)
+
+
+def temuan_statistik(src):
+    import recheck_statistics
+    return recheck_statistics.find_issues(src)
 
 
 def main(argv):
@@ -77,26 +116,13 @@ def main(argv):
             print(f"{out} exists; use --force to replace it")
             return 2
         shutil.rmtree(out)
-    os.makedirs(os.path.join(out, "findings"))
 
     with open(src, encoding="utf-8") as f:
         teks = f.read()
     baris = teks.splitlines()
-    shutil.copyfile(src, os.path.join(out, "manuscript.md"))
-    with open(os.path.join(out, "manuscript_numbered.md"), "w", encoding="utf-8") as f:
-        for no, b in enumerate(baris, 1):
-            f.write(f"L{no:04d}| {b}\n")
-    with open(os.path.join(out, "sections.json"), "w", encoding="utf-8") as f:
-        json.dump(bagian(baris), f, ensure_ascii=False, indent=1)
+    siapkan_ruang_kerja(src, out, baris)
 
-    mesin = []
-    try:
-        import check_manuscript_en as cm
-        berat, ringan = cm.temukan(src)
-        mesin = ([{"line": n, "weight": "heavy", "message": m} for n, m in berat]
-                 + [{"line": n, "weight": "light", "message": m} for n, m in ringan])
-    except Exception as e:  # checker missing or manuscript without expected headings
-        mesin = [{"line": 0, "weight": "light", "message": f"machine check not run: {e}"}]
+    mesin = temuan_mesin(src)
     with open(os.path.join(out, "machine.json"), "w", encoding="utf-8") as f:
         json.dump(mesin, f, ensure_ascii=False, indent=1)
     if fit:

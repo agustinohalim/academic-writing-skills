@@ -1,6 +1,6 @@
 ---
 name: research-integrity
-description: Research and publication integrity for AI-assisted academic work — no numbers without a traceable source, no citations from memory, claims sized to evidence, authorship (ICMJE criteria, CRediT roles), conflicts of interest, duplicate/simultaneous submission, publisher AI-use disclosure (Elsevier, Springer Nature), reporting guidelines for ML studies (REFORMS, TRIPOD+AI, PRISMA 2020), health-data access, and Indonesian regulation (Permendikbudristek 39/2021). Use whenever work touches a scientific claim, result number, citation, author list, AI statement, data availability, journal submission, or a "is it OK if…" publication question. Triggers in English and Indonesian — integrity, plagiarism, Turnitin, authorship, co-author, AI disclosure, duplicate publication, integritas akademik, plagiat, kepengarangan, ko-penulis, sitasi, pernyataan AI, publikasi ganda, fabrikasi.
+description: Research and publication integrity for AI-assisted academic work — no numbers without a traceable source, no citations from memory (scripts verify every reference, flag retracted cited works, build a claim-to-source worksheet from the cited PDFs, and recompute reported p-values and proportions), claims sized to evidence, authorship (ICMJE criteria, CRediT roles), conflicts of interest, duplicate/simultaneous submission, publisher AI-use disclosure (Elsevier, Springer Nature), reporting guidelines for ML studies (REFORMS, TRIPOD+AI, PRISMA 2020), health-data access, and Indonesian regulation (Permendikbudristek 39/2021). Use whenever work touches a scientific claim, result number, citation, author list, AI statement, data availability, journal submission, or a "is it OK if…" publication question. Triggers in English and Indonesian — integrity, plagiarism, Turnitin, authorship, co-author, AI disclosure, duplicate publication, integritas akademik, plagiat, kepengarangan, ko-penulis, sitasi, pernyataan AI, publikasi ganda, fabrikasi.
 ---
 
 # Research Integrity
@@ -55,14 +55,63 @@ guesses**.
    `not_checkable_online`, with the route to check them. **`verified` and `found` confirm that
    the work exists and the metadata matches, not that it supports the sentence citing it.**
    No e-mail is sent unless `--mailto` is given; `--offline` only parses.
-3. **Claims sized to evidence.** "Shows" only for what was tested. A finding from 16 papers
+
+   Then check that nothing cited has been retracted:
+
+   ```bash
+   python "${CLAUDE_SKILL_DIR}/scripts/check_retractions.py" naskah.md --cache .refcache.json
+   ```
+
+   For every entry with a DOI it reads OpenAlex `is_retracted` (from the Retraction Watch
+   database) and the Crossref notices that update that DOI. `retracted` is heavy and exits 1:
+   remove the citation, or keep it only to discuss the retraction. `concern` (an expression of
+   concern) and `corrected` are listed; cite the corrected version. Entries without a DOI are
+   `no_doi`; `error` means the lookup failed, so run again before trusting the list. The script does not search by title, because a fuzzy match could attach another
+   paper's retraction.
+3. **The source says what the sentence says.** A citation verified as existing can still be cited
+   for something it does not say, and that is the error a reviewer who knows the paper catches
+   first. Build a claim worksheet from the manuscript and the cited PDFs:
+
+   ```bash
+   python "${CLAUDE_SKILL_DIR}/scripts/check_claims.py" build naskah.md --sources Referensi/ --out claims/
+   ```
+
+   For each citing sentence it finds the cited entry and its file (`--map sources.json`, or a
+   file name containing the first author's surname and the year), extracts the text (`pdftotext`
+   when installed, otherwise a `.txt` placed next to the PDF), and quotes the three passages that
+   share most words and numbers with the sentence. Every `high` claim must be judged: one in the
+   Abstract, one with a number, or one stating a gap, a comparison, or what a source found. So
+   must the `sample` claims, a deterministic one in ten of the rest. Judge against the passages
+   and the source only, never from memory, and fill `verdict` (`supported`, `partial`,
+   `not_supported`, `not_in_source`) and `note` in `claims/claims.json`. Then:
+
+   ```bash
+   python "${CLAUDE_SKILL_DIR}/scripts/check_claims.py" report claims/
+   ```
+
+   `not_supported`, `not_in_source`, and unjudged `high`/`sample` claims are heavy. Sources the
+   script could not find or read are listed for a manual check; they are unchecked, not passed.
+4. **Reported statistics recompute.** A p-value that does not follow from its test statistic,
+   or a proportion that does not follow from its counts, is a typo at best and reads as
+   fabrication at worst:
+
+   ```bash
+   python "${CLAUDE_SKILL_DIR}/scripts/recheck_statistics.py" naskah.md
+   python "${CLAUDE_SKILL_DIR}/scripts/recheck_statistics.py" --grim 3.47 20   # mean of integer data
+   ```
+
+   It recomputes p from `t(df)`, `F(df1, df2)`, `χ²(df)`, `z`, and `r(df)`, allowing for rounding
+   of the reported statistic, and flags a decision error when the two p-values fall on different
+   sides of .05. It also recomputes every "A of B (0.xxx)" and "A/B (x%)". Mismatches are heavy.
+   `manuscript-review`'s `prepare_review.py` runs the same check into `machine.json`.
+5. **Claims sized to evidence.** "Shows" only for what was tested. A finding from 16 papers
    read is not a finding about 72 papers screened. Negative results are reported.
-4. **Dated forecasts are never edited after the data arrive.** Write a separate evaluation.
-5. **Health data only from open sources or verified access routes.** Check licence and access
+6. **Dated forecasts are never edited after the data arrive.** Write a separate evaluation.
+7. **Health data only from open sources or verified access routes.** Check licence and access
    procedure first; data whose terms forbid redistribution never enter a repository.
-6. **No credentials and no large raw data in version control.** Keys live in environment
+8. **No credentials and no large raw data in version control.** Keys live in environment
    variables.
-7. **One manuscript, one journal, at one time.**
+9. **One manuscript, one journal, at one time.**
 
 ## Authorship
 
@@ -104,7 +153,8 @@ Chosen by study type, not by journal. Details and the items most often missed ar
   science. Its core concern is data leakage.
 - **TRIPOD+AI** (Collins et al., *BMJ* 2024; 27 items; replaces TRIPOD 2015) — developing or
   validating a clinical prediction model, regression or ML.
-- **PRISMA 2020** — systematic reviews.
+- **PRISMA 2020** — systematic reviews. Screening with two independent screeners, kappa, and
+  the flow-diagram arithmetic: `scientific-article-writing/references/systematic-review.md`.
 
 ## When to stop and ask
 
@@ -126,4 +176,8 @@ does not depend on the answer.
 - `references/sources.md` — official sources for every rule, with the date checked
 - `scripts/verify_references.py` — reference list against Crossref and OpenAlex: DOI belongs
   to the entry, metadata agrees, entries without DOI found or routed to a manual check
+- `scripts/check_retractions.py` — retraction, expression of concern, and correction notices for
+  every cited DOI (OpenAlex `is_retracted`, Crossref update notices)
+- `scripts/check_claims.py` — claim-to-source worksheet (`build`) and verdict report (`report`)
+- `scripts/recheck_statistics.py` — p from test statistics, proportions from counts, GRIM
 - `thesis-writing` applies these rules when drafting a skripsi, tesis, or disertasi

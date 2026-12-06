@@ -68,6 +68,27 @@ the desk verdict and fit evidence did not exist yet. That is consistent with the
 two decisions it is a check, not a validation: record the readiness table with every submission
 and compare it with the decision that comes back.
 
+## Late issues in a re-review
+
+Applied when consolidation knows the previous workspace (`--previous <old>`, or `previous.json`
+written by `impact_review.py`). A verified finding is **late** when all three hold:
+
+1. the previous review ran all five roles;
+2. its quote, normalised as for quote verification, occurs in the previous `manuscript.md`, so the
+   passage was there unchanged when that panel read it;
+3. no cluster of the previous review matches it (the re-review matching rule below).
+
+A cluster is late when every member is late. Late `major` and `minor` clusters are excluded from
+the decision and readiness and listed under "Raised late"; late `critical` clusters count as
+usual and are labelled. `findings_final.json` records `late` per cluster and `previous`. A
+previous workspace that cannot be read is a schema error, and the guard is not applied.
+
+Why: in the author's own use, one manuscript went through more than thirty panels and another
+through eighteen. Later panels kept raising issues on passages earlier full panels had read and
+passed, so the decision moved between rounds for reasons unrelated to the revision. The rule
+follows the re-review protocol of Imbad0202 academic-research-skills: only issues the revision
+introduced, or issues still open, move the decision. The critical exception is this plugin's.
+
 ## Re-review matching
 
 `diff_review.py` matches an earlier cluster to a later one by quote containment (≥ 12

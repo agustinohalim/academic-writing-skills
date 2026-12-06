@@ -68,6 +68,10 @@ Indonesian files, `<!-- gaya:abaikan -->` on the preceding line silences a legit
 `check_manuscript_en.py` expects `## Abstract` and `## References` headings, reads paragraphs
 rather than lines, and skips `>` blockquotes (use them for editorial notes). "Table N has a
 caption but is never cited" is a real error: typesetters place a table near its first citation.
+Citations are matched in either style: author-year, or numbered (IEEE, Vancouver: `[1]`, `[2, 5]`,
+`[3–7]` against References entries starting `[n]`, `n.` or `n)`). Numbered mode starts once the
+body cites at least three distinct numbers; a first citation out of order is a light finding,
+since numbered styles number references in order of first citation.
 
 **Adding patterns.** A tic found while reading goes into the checker — `scripts/pola/claudish_id.json`
 for Indonesian, `KATA_MESIN` in `check_manuscript_en.py` for English — not into memory. Do not

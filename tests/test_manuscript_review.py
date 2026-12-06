@@ -15,6 +15,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKILLS = os.path.join(ROOT, "plugins", "academic-writing", "skills")
 REVIEW = os.path.join(SKILLS, "manuscript-review", "scripts")
 CHECK = os.path.join(SKILLS, "manuscript-proofreading", "scripts", "check_manuscript_en.py")
+sys.path.insert(0, REVIEW)
+import claim_strength  # noqa: E402
+import diff_review  # noqa: E402
 
 MANUSCRIPT = """# Label definitions decide whether evaluation conclusions transfer
 
@@ -49,9 +52,9 @@ def run(script, *args):
                           encoding="utf-8")
 
 
-def finding(title, quote, severity="major", dimension="argument", line=1):
-    return {"title": title, "severity": severity, "dimension": dimension, "line": line,
-            "quote": quote, "problem": title + " matters.", "fix": "Do something specific."}
+def finding(title, quote, **fields):
+    return {"title": title, "severity": "major", "dimension": "argument", "line": 1, "quote": quote,
+            "problem": title + " matters.", "fix": "Do something specific.", **fields}
 
 
 def role_file(ws, role, findings, score=3):
@@ -144,6 +147,13 @@ class ReviewFlow(unittest.TestCase):
         self.assertIn("## Still open (1)", diff)
         self.assertIn("## Not re-checked (1)", diff)  # methods did not run again
 
+    def test_diff_matches_quotes_regardless_of_case_and_marks(self):
+        earlier = {"title": "Alpha", "dimension": "argument",
+                   "quote": "The **Pooled Target** builds  base rates"}
+        later = {"title": "Beta", "dimension": "rigour",
+                 "quote": "the pooled target builds base rates into the label"}
+        self.assertTrue(diff_review.sama(earlier, later))
+
 
 class Readiness(unittest.TestCase):
     """Submission readiness is judged apart from the decision (decision-rules.md)."""
@@ -160,9 +170,9 @@ class Readiness(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp)
 
-    def prepare(self, name, fit=True):
+    def prepare(self, name, fit=True, src=None):
         ws = os.path.join(self.tmp, name)
-        args = [self.ms, "--out", ws] + (["--fit", self.fit] if fit else [])
+        args = [src or self.ms, "--out", ws] + (["--fit", self.fit] if fit else [])
         r = run(os.path.join(REVIEW, "prepare_review.py"), *args)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return ws
@@ -178,8 +188,8 @@ class Readiness(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f)
 
-    def consolidate(self, ws):
-        r = run(os.path.join(REVIEW, "consolidate_review.py"), ws)
+    def consolidate(self, ws, *extra):
+        r = run(os.path.join(REVIEW, "consolidate_review.py"), ws, *extra)
         with open(os.path.join(ws, "findings_final.json"), encoding="utf-8") as f:
             return r, json.load(f)
 
@@ -414,6 +424,244 @@ class Impact(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("OLD still at L6 (Abstract), L15 (2. Results)", r.stdout)
         self.assertNotIn("`12`", r.stdout.split("## Changed")[1].split("## Sections")[0])
+
+
+DISCUSSION = "A pooled target builds regional base rates into the label."
+REVISED_DISCUSSION = "A pooled target builds regional base rates into every label."
+INTRO_QUOTE = "Whether rankings transfer is"
+
+
+class LateFindings(unittest.TestCase):
+    """Re-review guard: issues on text the previous full panel already read (late_findings.py)."""
+
+    setUp, tearDown = Readiness.setUp, Readiness.tearDown
+    prepare, editor, others = Readiness.prepare, Readiness.editor, Readiness.others
+    consolidate, revise = Readiness.consolidate, Impact.revise
+
+    def full_panel(self, name, findings=None, src=None):
+        findings = findings or {}
+        ws = self.prepare(name, src=src)
+        self.editor(ws, findings=findings.get("editor", ()))
+        for role in ("methods", "domain", "presentation", "devils-advocate"):
+            role_file(ws, role, findings.get(role, []))
+        return ws
+
+    def rereview(self, findings, src=None, earlier=None):
+        ws1 = self.full_panel("r1", earlier)
+        self.consolidate(ws1)
+        ws2 = self.full_panel("r2", findings, src)
+        r, out = self.consolidate(ws2, "--previous", ws1)
+        return ws1, ws2, r, out
+
+    def report(self, ws):
+        with open(os.path.join(ws, "report.md"), encoding="utf-8") as f:
+            return f.read()
+
+    def revised_manuscript(self):
+        return self.revise(MANUSCRIPT.replace(DISCUSSION, REVISED_DISCUSSION))
+
+    def test_late_major_on_unchanged_text_is_listed_apart_and_not_counted(self):
+        late = finding("Pooled target unexplained", DISCUSSION)
+        ws1, ws2, r, out = self.rereview({"methods": [late]})
+        self.assertEqual(out["decision"], "Accept with polishing")
+        self.assertTrue(out["clusters"][0]["late"])
+        self.assertEqual(out["late"], ["methods:methods-1"])
+        self.assertEqual(out["previous"], os.path.abspath(ws1))
+        self.assertIn(", 1 late (not counted)", r.stdout)
+        report = self.report(ws2)
+        self.assertIn("## Raised late: text the previous full panel already read (1)", report)
+        self.assertNotIn("## Issues raised by one role", report)
+        self.assertNotIn("Pooled target unexplained", report.split("## Revision roadmap")[1])
+
+    def test_late_critical_still_counts(self):
+        late = finding("Pooled target unexplained", DISCUSSION, severity="critical")
+        _, ws2, _, out = self.rereview({"methods": [late]})
+        self.assertEqual(out["decision"], "Major revision")
+        self.assertTrue(out["clusters"][0]["late"])
+        report = self.report(ws2)
+        self.assertIn("Pooled target unexplained (late — counts because critical)", report)
+        self.assertNotIn("## Raised late", report)
+
+    def test_finding_on_revised_text_is_not_late(self):
+        fresh = finding("Pooled target unexplained", REVISED_DISCUSSION)
+        _, _, _, out = self.rereview({"methods": [fresh]}, src=self.revised_manuscript())
+        self.assertEqual(out["late"], [])
+        self.assertFalse(out["clusters"][0]["late"])
+        self.assertEqual(out["decision"], "Minor revision")
+
+    def test_finding_matching_earlier_cluster_is_not_late(self):
+        earlier = {"domain": [finding("Pooled target claim unsupported", DISCUSSION)]}
+        again = finding("Pooled target claim still unsupported", DISCUSSION)
+        _, _, _, out = self.rereview({"domain": [again]}, earlier=earlier)
+        self.assertEqual(out["late"], [])
+        self.assertEqual(out["decision"], "Minor revision")
+
+    def test_partial_previous_panel_makes_nothing_late(self):
+        ws1 = self.prepare("r1")
+        self.editor(ws1)
+        self.others(ws1, roles=("methods",))
+        self.consolidate(ws1)
+        ws2 = self.full_panel("r2", {"methods": [finding("Pooled target unexplained", DISCUSSION)]})
+        _, out = self.consolidate(ws2, "--previous", ws1)
+        self.assertEqual(out["late"], [])
+        self.assertEqual(out["decision"], "Minor revision")
+
+    def test_unreadable_previous_workspace_is_schema_error_and_guard_off(self):
+        ws2 = self.full_panel("r2", {"methods": [finding("Pooled target unexplained", DISCUSSION)]})
+        missing = os.path.join(self.tmp, "no-such-workspace")
+        r, out = self.consolidate(ws2, "--previous", missing)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIsNone(out["previous"])
+        self.assertEqual(out["decision"], "Minor revision")
+        schema_errors = self.report(ws2).split("## Schema errors")[1]
+        self.assertIn(f"previous workspace {missing}: not readable", schema_errors)
+        self.assertIn("late-finding guard not applied", schema_errors)
+
+    def test_impact_hands_previous_workspace_to_consolidate(self):
+        ws1 = self.full_panel("r1", {"methods": [finding("Gap asserted without citation", INTRO_QUOTE)]})
+        self.consolidate(ws1)
+        ws2 = self.full_panel("r2", {"domain": [finding("Pooled target unexplained", DISCUSSION)]})
+        r = run(Impact.IMPACT, ws1, ws2)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with open(os.path.join(ws2, "previous.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f), {"workspace": os.path.abspath(ws1)})
+        with open(os.path.join(ws2, "impact.md"), encoding="utf-8") as f:
+            impact = f.read()
+        self.assertIn("## Earlier issues to re-check first (1)", impact)
+        self.assertIn("- [major] Gap asserted without citation (roles: methods)", impact)
+        _, out = self.consolidate(ws2)
+        self.assertEqual(out["previous"], os.path.abspath(ws1))
+        self.assertEqual(out["late"], ["domain:domain-1"])
+
+    def test_diff_separates_late_new_issues(self):
+        findings = {"methods": [finding("Gap asserted without citation", INTRO_QUOTE)],
+                    "domain": [finding("Pooled target unexplained", REVISED_DISCUSSION, line=21)]}
+        ws1, ws2, _, _ = self.rereview(findings, src=self.revised_manuscript())
+        r = run(os.path.join(REVIEW, "diff_review.py"), ws1, ws2)
+        with open(os.path.join(ws2, "diff.md"), encoding="utf-8") as f:
+            diff = f.read()
+        self.assertIn("## New on revised text (1)", diff)
+        self.assertIn("## Raised late on unchanged text (1): not counted unless critical", diff)
+        self.assertIn("2 new (1 raised late)", r.stdout)
+
+
+class FailurePaths(unittest.TestCase):
+    """An unreadable input ends as a schema error or a one-line usage error, never a traceback."""
+
+    setUp, tearDown = Readiness.setUp, Readiness.tearDown
+    prepare, editor, consolidate = Readiness.prepare, Readiness.editor, Readiness.consolidate
+    full_panel, report = LateFindings.full_panel, LateFindings.report
+    CONSOLIDATE = os.path.join(REVIEW, "consolidate_review.py")
+
+    def assert_usage_error(self, r, *expected):
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertEqual(len(r.stderr.strip().splitlines()), 1, r.stderr)
+        for text in expected:
+            self.assertIn(text, r.stderr)
+
+    def schema_errors(self, ws):
+        return self.report(ws).split("## Schema errors")[1]
+
+    def test_unreadable_role_file_is_schema_error(self):
+        ws = self.full_panel("r1")
+        with open(os.path.join(ws, "findings", "methods.json"), "wb") as f:
+            f.write(b'{"role": "methods\xff"}')
+        os.remove(os.path.join(ws, "findings", "domain.json"))
+        os.mkdir(os.path.join(ws, "findings", "domain.json"))
+        r, _ = self.consolidate(ws)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("methods: not readable", self.schema_errors(ws))
+        self.assertIn("domain: not readable", self.schema_errors(ws))
+
+    def test_workspace_not_prepared_is_usage_error(self):
+        empty = os.path.join(self.tmp, "empty")
+        os.mkdir(empty)
+        self.assert_usage_error(run(self.CONSOLIDATE, empty),
+                                f"{empty} is not a workspace prepared by prepare_review.py")
+        sections = self.full_panel("no-sections")
+        os.remove(os.path.join(sections, "sections.json"))
+        self.assert_usage_error(run(self.CONSOLIDATE, sections), "sections.json")
+        findings = self.full_panel("no-findings")
+        shutil.rmtree(os.path.join(findings, "findings"))
+        self.assert_usage_error(run(self.CONSOLIDATE, findings), "no findings/ folder")
+
+    def test_invalid_optional_file_is_schema_error(self):
+        ws = self.full_panel("r1")
+        with open(os.path.join(ws, "machine.json"), "w", encoding="utf-8") as f:
+            f.write("[{")
+        r, _ = self.consolidate(ws)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("machine.json: not readable as JSON", self.schema_errors(ws))
+
+    def test_invalid_previous_json_turns_guard_off(self):
+        ws = self.full_panel("r2", {"methods": [finding("Pooled target unexplained", DISCUSSION)]})
+        previous = os.path.join(ws, "previous.json")
+        with open(previous, "w", encoding="utf-8") as f:
+            json.dump({"folder": "elsewhere"}, f)
+        r, out = self.consolidate(ws)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIsNone(out["previous"])
+        self.assertEqual(out["late"], [])
+        self.assertIn(f"previous workspace {previous}: not readable", self.schema_errors(ws))
+
+    def test_impact_reports_unwritable_previous_json(self):
+        ws1, ws2 = self.prepare("r1"), self.prepare("r2")
+        os.mkdir(os.path.join(ws2, "previous.json"))
+        self.assert_usage_error(run(Impact.IMPACT, ws1, ws2), "previous.json")
+
+    def test_impact_reports_invalid_earlier_findings_and_missing_input(self):
+        ws1, ws2 = self.prepare("r1"), self.prepare("r2")
+        with open(os.path.join(ws1, "findings_final.json"), "w", encoding="utf-8") as f:
+            f.write("{")
+        self.assert_usage_error(run(Impact.IMPACT, ws1, ws2),
+                                f"previous workspace {ws1}: not readable", "consolidate_review.py")
+        self.assertFalse(os.path.exists(os.path.join(ws2, "previous.json")))
+        missing = os.path.join(self.tmp, "nope.md")
+        self.assert_usage_error(run(Impact.IMPACT, missing, self.ms), "nope.md")
+
+    def test_diff_needs_consolidated_workspaces(self):
+        ws1 = self.full_panel("r1")
+        self.consolidate(ws1)
+        ws2 = self.prepare("r2")
+        self.assert_usage_error(run(os.path.join(REVIEW, "diff_review.py"), ws1, ws2),
+                                f"{ws2}: no readable findings_final.json",
+                                "run consolidate_review.py on it first")
+
+
+class ClaimStrength(unittest.TestCase):
+    """Sentences whose claim got stronger between versions (claim_strength.py)."""
+
+    OLD = ["# Results", "", "Our results were comparable to the baseline on every site.", "",
+           "The model may reduce errors on rare classes. The baseline clearly fails on long records."]
+
+    def test_comparable_to_as_good_as_is_flagged(self):
+        new = [line.replace("were comparable to", "were as good as") for line in self.OLD]
+        pairs = claim_strength.menguat(self.OLD, new)
+        self.assertEqual(len(pairs), 1)
+        self.assertEqual(pairs[0]["line"], 3)
+        self.assertEqual((pairs[0]["dropped"], pairs[0]["added"]), (["comparable"], ["as good as"]))
+
+    def test_reworded_sentence_of_same_strength_is_not_flagged(self):
+        new = [line.replace("may reduce", "might lower") for line in self.OLD]
+        self.assertEqual(claim_strength.menguat(self.OLD, new), [])
+
+    def test_moved_unchanged_sentence_is_not_flagged(self):
+        new = self.OLD[:4] + ["The baseline clearly fails on long records. "
+                              "The model may reduce errors on rare classes."]
+        self.assertEqual(claim_strength.menguat(self.OLD, new), [])
+
+    def test_impact_lists_stronger_claim_and_exits_1(self):
+        with tempfile.TemporaryDirectory() as d:
+            paths = [os.path.join(d, name) for name in ("old.md", "new.md")]
+            for path, verb in zip(paths, ("were comparable to", "were as good as")):
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(MANUSCRIPT.replace(
+                        DISCUSSION, f"{DISCUSSION} Pooled rankings {verb} per-unit rankings."))
+            r = run(Impact.IMPACT, *paths)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("## Claims made stronger (1)", r.stdout)
+        self.assertIn("- L21: ", r.stdout)
+        self.assertIn("(dropped: comparable; added: as good as)", r.stdout)
 
 
 if __name__ == "__main__":

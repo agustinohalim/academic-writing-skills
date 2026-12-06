@@ -1,0 +1,12 @@
+layout:
+  plugins/academic-writing/
+    .claude-plugin/plugin.json
+    agents/<agent>.md
+    skills/<skill>/
+      SKILL.md
+      references/<topic>.md
+      scripts/<one-job-per-file>.py
+  tests/test_<skill-or-script>.py
+  docs/
+  install.py
+  agy_agents.py

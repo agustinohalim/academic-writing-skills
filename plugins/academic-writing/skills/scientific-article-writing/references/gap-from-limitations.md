@@ -59,9 +59,23 @@ Then separate two levels:
   state the condition under which your result differs (data size, design, population), and present
   your result as complementary, not as a contradiction.
 
+Steps 1 and 3 can be run and logged by script, so the record is written as the search happens,
+not reconstructed later:
+
+```bash
+python "${CLAUDE_SKILL_DIR}/scripts/search_literature.py" cites <DOI or OpenAlex W-id of a closest paper> --log search_log.md --library refs.bib
+python "${CLAUDE_SKILL_DIR}/scripts/search_literature.py" search "deep learning ECG versus standard ECG measurements" --from-year 2018 --log search_log.md
+```
+
+Each run appends one row to `search_log.md` (date, database, query, filters, total hits, results
+returned, how many are already in your library) and writes the results table, with retracted
+works flagged. `refs` lists a paper's own references (backward search). With `--cache file.json`,
+responses are reused for 90 days; the OpenAlex key comes from `OPENALEX_API_KEY` and is never
+written to the cache.
+
 A web or OpenAlex search is not a systematic review; say so in the notes, and do not write "no
 study has…" unless the search supports it. Prefer "we found no study that…, searching X and Y on
-<date>".
+<date>". A paper whose contribution is the review itself follows `systematic-review.md`.
 
 ## 5. Say what is new
 

@@ -3,7 +3,7 @@
 Six things a machine can decide:
 
   NUMBERS   numbers in the Abstract that never appear in the body
-  CITATIONS author-year citations with no reference entry, and entries never cited
+  CITATIONS citations with no reference entry, and entries never cited (author-year or numeric)
   FIGURES   Fig./Table cited without a caption, or captioned but never cited
   MARKERS   leftover placeholders: ⬜, TODO, [PERLU ...], XX, ???, [CITATION
   STYLE     machine-prose vocabulary, em-dash density, the "X, not Y" tic, short punchline sentences
@@ -15,7 +15,14 @@ read them one by one, some are fine as written.
 Conventions it expects: "## Abstract", "## References" (or Bibliography), optionally
 "## Figure captions"; captions start with "Fig. N." / "**Table N.**". Blockquote lines (">")
 are skipped, so editorial notes can live there. Author-year styles (APA, Harvard, Springer
-"Surname AB (2021)") and [Surname, 2021] brackets are recognised; numeric styles are not.
+"Surname AB (2021)") and [Surname, 2021] brackets are recognised. Numeric styles (IEEE,
+Vancouver) are recognised too: [1], [2, 5], [3-7] in the body (en dash, hyphen or minus in a
+range; ranges wider than 50 and brackets holding only years 1900-2099 are not citations), and
+References entries starting "[n]", "n." or "n)". Numeric mode starts once the body cites at
+least 3 distinct numbers and References holds a numbered entry; it then replaces the author-year
+checks, reporting numbers with no entry and entries never cited (HEAVY), and a first citation
+out of order, since numbered styles number references in order of first citation (LIGHT, first
+violation only).
 
 Usage:
     python check_manuscript_en.py manuscript.md [more.md ...]
@@ -163,23 +170,106 @@ def entri_rujukan(rujukan):
     return entri
 
 
-def periksa_sitasi(badan, rujukan):
-    if not rujukan:
-        return []
+def cocokkan_penulis_tahun(badan, rujukan):
     kutip = sitasi_teks(badan)
     entri = entri_rujukan(rujukan)
-    temuan = []
+    tanpa_entri = []
     dipakai = set()
     for (nama, th), no in sorted(kutip.items(), key=lambda x: x[1]):
         cocok = [i for i, (_, s, t) in enumerate(entri)
                  if t == th and nama.lower() in s[:120].lower()]
         if not cocok:
-            temuan.append((no, f"citation '{nama} {th}' has no entry in References"))
+            tanpa_entri.append((no, f"citation '{nama} {th}' has no entry in References"))
         dipakai.update(cocok)
-    for i, (no, s, t) in enumerate(entri):
-        if i not in dipakai and t:
-            temuan.append((no, f"reference entry never cited: {s[:70]}…"))
-    return temuan
+    tak_dikutip = [(no, f"reference entry never cited: {s[:70]}…")
+                   for i, (no, s, t) in enumerate(entri) if i not in dipakai and t]
+    return tanpa_entri + tak_dikutip
+
+
+KURUNG_NOMOR = re.compile(r"(?<![\w\]])\[([\d\s,;–\-−]+)\](?!\()")
+BUTIR_NOMOR = re.compile(r"(\d+)(?:\s*[–\-−]\s*(\d+))?")
+TAHUN = re.compile(r"(?:19|20)\d\d")
+ENTRI_NOMOR = re.compile(r"\s*(?:[-*]\s+)?(?:\[(\d+)\]|(\d+)[.)])\s")
+RENTANG_MAKS = 50
+SITASI_NOMOR_MIN = 3
+
+
+def periksa_sitasi(badan, rujukan):
+    if not rujukan:
+        return []
+    kutip, entri = kutipan_nomor(badan), entri_bernomor(rujukan)
+    if mode_nomor(kutip, entri):
+        return selisih_nomor(kutip, entri)
+    return cocokkan_penulis_tahun(badan, rujukan)
+
+
+def kutipan_nomor(badan):
+    """{nomor: baris pertama dikutip}; urutan kunci = urutan kemunculan pertama."""
+    pertama = {}
+    for no, paragraf in badan:
+        for nomor in nomor_sitasi(paragraf):
+            pertama.setdefault(nomor, no)
+    return pertama
+
+
+def nomor_sitasi(teks: str) -> list[int]:
+    return [nomor for kurung in KURUNG_NOMOR.finditer(teks) for nomor in _isi_kurung(kurung.group(1))]
+
+
+def _isi_kurung(isi):
+    if _hanya_tahun(isi):
+        return []
+    rentang = [_rentang(butir) for butir in re.split(r"[,;]", isi)]
+    if None in rentang:
+        return []
+    return [nomor for r in rentang for nomor in r]
+
+
+def _hanya_tahun(isi):
+    return all(TAHUN.fullmatch(angka) for angka in re.findall(r"\d+", isi))
+
+
+def _rentang(butir):
+    cocok = BUTIR_NOMOR.fullmatch(butir.strip())
+    if not cocok:
+        return None
+    awal = int(cocok.group(1))
+    akhir = int(cocok.group(2) or awal)
+    if awal < 1 or akhir < awal or akhir - awal > RENTANG_MAKS:
+        return None
+    return range(awal, akhir + 1)
+
+
+def entri_bernomor(rujukan):
+    pertama = {}
+    for no, entri in rujukan:
+        awal = ENTRI_NOMOR.match(entri)
+        if awal:
+            pertama.setdefault(int(awal.group(1) or awal.group(2)), no)
+    return pertama
+
+
+def mode_nomor(kutip, entri):
+    return len(kutip) >= SITASI_NOMOR_MIN and bool(entri)
+
+
+def selisih_nomor(kutip, entri):
+    tanpa_entri = [(no, f"citation [{nomor}] has no entry in References")
+                   for nomor, no in kutip.items() if nomor not in entri]
+    tak_dikutip = [(no, f"reference entry [{nomor}] never cited")
+                   for nomor, no in entri.items() if nomor not in kutip]
+    return tanpa_entri + tak_dikutip
+
+
+def periksa_urutan_nomor(badan, rujukan):
+    kutip = kutipan_nomor(badan)
+    if not mode_nomor(kutip, entri_bernomor(rujukan)):
+        return []
+    for harapan, (nomor, no) in enumerate(kutip.items(), 1):
+        if nomor != harapan:
+            return [(no, f"citation [{nomor}] first appears before [{harapan}]: numbered styles "
+                         "(IEEE, Vancouver) number references in order of first citation")]
+    return []
 
 
 KETERANGAN = re.compile(r"[*_]*(Fig(?:ure)?\.?|Table)\s+(\d+)\s*[.:*]")
@@ -448,7 +538,8 @@ def temukan(jalur, hanya_berat=False, penanda=True):
     abstrak, badan, rujukan, keterangan = bagian(baris)
     berat = (periksa_angka(abstrak, badan, keterangan) + periksa_sitasi(badan, rujukan)
              + periksa_gambar(badan, keterangan) + (periksa_penanda(baris) if penanda else []))
-    ringan = [] if hanya_berat else (periksa_gaya(abstrak, badan) + periksa_struktur(baris)
+    ringan = [] if hanya_berat else (periksa_gaya(abstrak, badan) + periksa_urutan_nomor(badan, rujukan)
+                                     + periksa_struktur(baris)
                                      + periksa_keterbacaan(abstrak, badan) + periksa_pola_ai(abstrak, badan)
                                      + periksa_genre(abstrak, badan))
     return sorted(berat), sorted(ringan)
