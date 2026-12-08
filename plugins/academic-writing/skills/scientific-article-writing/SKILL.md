@@ -50,7 +50,7 @@ carry a claim, **soften the claim or run the experiment** — do not make the se
 | Stage | Output | Gate |
 |---|---|---|
 | 1. Gap, then plan | First a **gap record** (`references/gap-from-limitations.md`): the closest papers' limitations and untested claims quoted from the full text, the search showing the problem is still open, and what the paper adds that is new. Then plan sections A–D, including the **one-sentence contribution** (≤ 30 words, no place or dataset name) and the closest prior work it goes beyond | No plan before the gap record. A paper that only evaluates existing work has nothing new and stops here until it does. Author approves A (question, answer, genre) and B (separation from other papers) before any prose |
-| 2. Results | Results files from scripts that were run; logs kept | Every number and figure in plan D has a source line |
+| 2. Results | Results files from scripts that were run; logs kept; the failure-mode table (`research-integrity`, `references/en/ai-failure-modes.md`) | Every number and figure in plan D has a source line; no open row on a bug, an unsourced result, a bug reported as a discovery, or Methods that describe what was not run |
 | 3. Outline | Section headings + one claim sentence per subsection | Each claim points to a results file |
 | 4. Draft | One section per turn. **4a** body: Methods → Results → Discussion, written without a target journal. **4b** novelty check on that body: scorecard section A (`references/pre-submission-scorecard.md`) and the gap record re-read against what the results now show. **4c** journal ladder for the contribution the body carries (`journal-targeting`). **4d** front matter for that readership: Introduction → Abstract → Title, references restyled | Section finished before the next. No journal before 4b passes (section A ≥ 11 of 16, A8 > 0); a body that fails 4b goes back to the plan, not to a journal search |
 | 5. Machine checks | `check_manuscript_en.py` (author-year and numbered citation styles), reference verification (Crossref/OpenAlex), retraction check, claim-to-source worksheet against the cited PDFs, statistics recheck (p from test statistics, proportions from counts), n-gram overlap. Scripts in `research-integrity` | Zero heavy findings; every reference verified; no retracted work cited without discussion; every `high` and `sample` claim judged |
@@ -73,6 +73,20 @@ visible sign of machine prose.
   method built upon, each with its reference (DataCite or Zenodo DOI for data and software).
   These are the citations editors ask for most, and the ones an assistant skips because they
   look obvious.
+
+## Before starting another paper
+
+An assistant makes a draft cheap, so manuscripts in flight multiply faster than good ones.
+Organization Science's AI task force reports that its submissions rose 42% after ChatGPT's
+release while writing quality declined, with AI-generated writing accounting for nearly all of
+the change, and concludes that the system is moving toward "more rather than better research"
+(Gartenberg et al., 2026, *Organization Science* 37(3):795–812,
+doi:10.1287/orsc.2026.ed.v37.n3).
+
+Before stage 1 of a new paper, count two lists: manuscripts drafted and not yet submitted, and
+manuscripts that went through two or more panel rounds without their median significance
+rising. If either is long, finishing, submitting, or archiving one of them is usually worth more
+than a new gap record. The count informs the author's decision; it is not a gate.
 
 ## What decides the score
 

@@ -3,7 +3,10 @@
 Order: submission readiness, decision, scorecard, machine blockers, issues raised by two or more
 roles, issues raised by one role, issues raised late (text the previous full panel already read;
 not counted unless critical, see late_findings.py), the devil's advocate's counter-argument, the
-revision roadmap (counted issues only), questions not assessable, findings set aside, schema errors.
+revision roadmap (counted issues only), questions not assessable, absence claims the manuscript
+may contradict and absence claims without search terms (grounding/laporan_ketiadaan.py), findings
+set aside, schema errors. An issue entry ends with a "Check." line when its absent terms occur in
+the manuscript and a "Suggested search." line when it carries a literature_query.
 
 Konsolidasi is what consolidate_review.py hands to this writer and to findings_final.json.
 """
@@ -12,8 +15,9 @@ import os
 from typing import NamedTuple
 
 from decision_rules import semua_lolos
+from grounding import bagian_ketiadaan, baris_cek
 from late_findings import terhitung
-from review_schema import DIMENSIONS
+from review_schema import DIMENSIONS, kueri_sah
 from review_workspace import Panel, RuangKerja
 from verify_quotes import normal
 
@@ -27,6 +31,7 @@ AKHIRAN_KRITIS_TERLAMBAT = " (late — counts because critical)"
 SELISIH_TIDAK_SEPAKAT = 2
 PANJANG_KUTIPAN_ENTRI = 300
 PANJANG_KUTIPAN_DISISIHKAN = 120
+AKHIRAN_SARAN_PENCARIAN = " (verify with check_literature_leads.py before citing anything)"
 
 
 class Konsolidasi(NamedTuple):
@@ -109,11 +114,14 @@ def bagian_isu(kl):
 
 def entri_klaster(c):
     akhiran = AKHIRAN_KRITIS_TERLAMBAT if c.get("late") and terhitung(c) else ""
+    kueri = c.get("literature_query")
+    saran = ([f"**Suggested search.** {kueri}{AKHIRAN_SARAN_PENCARIAN}\n"]
+             if kueri_sah(kueri) else [])
     return [f"### [{c['severity'].upper()}] {c['title']}{akhiran}\n",
             f"L{c['line']} · {c['section']} · {c['dimension']} · roles: {', '.join(c['roles'])}"
             f" · confidence: {c.get('confidence', 'n/a')}\n",
             f"> {normal(c['quote'])[:PANJANG_KUTIPAN_ENTRI]}\n",
-            f"**Problem.** {c['problem']}\n\n**Fix.** {c['fix']}\n"]
+            f"**Problem.** {c['problem']}\n\n**Fix.** {c['fix']}\n"] + baris_cek(c) + saran
 
 
 def bagian_peta_jalan(kl):
@@ -135,6 +143,7 @@ def lampiran(konsolidasi):
               "checked, so they did not pass either.\n"]
         L += [f"- ({n['role']}) {n['question']} — missing: {n['missing']}"
               for n in konsolidasi.panel.tak_nilai]
+    L += bagian_ketiadaan(konsolidasi.klaster)
     if konsolidasi.tak_terverifikasi:
         L += ["\n## Findings set aside: quote not found in the manuscript\n",
               "These do not count toward the decision. Re-check or discard.\n"]

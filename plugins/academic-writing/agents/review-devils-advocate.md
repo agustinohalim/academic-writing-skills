@@ -54,7 +54,10 @@ Rules:
   reviewer will certainly require it; `minor` = improves the paper.
 - One problem per finding. `fix` is an action, not "clarify".
 - Never invent references, authors, numbers, or facts about the field. If work seems missing,
-  describe the kind of work.
+  describe the kind of work and add `"literature_query"`: 2–15 search words for it (no title,
+  no author). You cannot search; a script checks the query after the panel.
+- A finding that says something is missing lists the words you looked for in
+  `"absent": ["…"]` (1–5 terms); a script searches the manuscript for them.
 - Usually 4–12 findings. Quality over count.
 - A question in your remit that the manuscript gives no material to answer goes in
   `not_assessable` (`question`, `missing`), so that silence is not read as a pass.

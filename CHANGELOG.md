@@ -8,6 +8,35 @@ No git tags exist for versions up to 1.12.0. They were reconstructed from the co
 the version bumps in `plugin.json`. From the next release on, each version is tagged `vX.Y.Z`,
 which `install.py update --ref vX.Y.Z` can install.
 
+## [1.18.0] — 2026-12-08
+
+### Added
+- `manuscript-review/scripts/calibration/check_rewrite.py`: checks that a rewrite is presentation-only
+  (same printed numbers, citations, reference entries, table rows, headings, and hedge and booster
+  counts); differences are heavy, a length change over 15% or a rewrite under 30% changed is light.
+- `manuscript-review/scripts/calibration/compare_panels.py --kind repeat|rewrite`: compares two full
+  consolidated panels of the same science (a re-run, or a checked rewrite) and reports STABLE or
+  MOVED: decision, readiness, desk verdict, counted critical issues, or a science-dimension median
+  moving by one point. `references/panel-calibration.md`, "Stability".
+- Finding fields `absent` (terms a finding says the manuscript lacks) and `literature_query` (search
+  words for missing prior work). Consolidation searches the manuscript for every `absent` term and
+  prints where it does appear, under the finding and in a report appendix; absence claims without
+  terms are listed as unchecked. `manuscript-review/scripts/grounding/check_literature_leads.py`
+  runs each `literature_query` on OpenAlex and writes `literature_leads.md`; a query without hits is
+  marked unverified. The five review agents ask for both fields.
+- `research-integrity/references/en/ai-failure-modes.md`: seven ways an AI-assisted analysis goes
+  wrong before review (bug passing self-reading, citation, unproduced result, shortcut, bug reported
+  as discovery, Methods not run, frame-lock), the check for each, and a table filled at the results
+  stage. Research-integrity rule 10, the stage 2 gate of `scientific-article-writing`, and the
+  supervisor's results stage use it; the main result needs a person's verification before
+  submission.
+- `scientific-article-writing`, "Before starting another paper": count drafts not yet submitted and
+  drafts whose significance has not risen over two panel rounds before opening a new gap record.
+
+### Changed
+- `claim_strength.py` gains `hitung_istilah` (term counts); `istilah` is unchanged.
+- `calibration/plant_defects.py` reads the manuscript through the shared `calibration/naskah.py`.
+
 ## [1.17.0] — 2026-12-06
 
 ### Added

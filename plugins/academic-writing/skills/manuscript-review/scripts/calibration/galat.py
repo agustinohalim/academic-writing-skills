@@ -1,5 +1,6 @@
-"""Why a calibration run stops. plant_defects.py and score_planted.py turn each into one stderr line
-and exit status 2 in their main; the message is that line.
+"""Why a calibration run stops. plant_defects.py, score_planted.py, check_rewrite.py and
+compare_panels.py turn each into one stderr line and exit status 2 in their main; the message is
+that line.
 """
 
 
@@ -26,6 +27,22 @@ class KunciRusak(GalatKalibrasi):
 class KeluaranGagal(GalatKalibrasi):
     def __init__(self, galat):
         super().__init__(f"cannot write {galat.filename or 'the output'}: {alasan(galat)}")
+
+
+class MetaTakTerbaca(GalatKalibrasi):
+    def __init__(self, berkas, sebab):
+        super().__init__(f"{berkas}: no readable sha256 of the frozen manuscript "
+                         f"({alasan(sebab)}); prepare the workspace with prepare_review.py")
+
+
+class FinalTakLengkap(GalatKalibrasi):
+    def __init__(self, ws, bidang):
+        super().__init__(f"{ws}: findings_final.json has no usable {bidang}; "
+                         "run consolidate_review.py on it again")
+
+
+class PasanganTakSebanding(GalatKalibrasi):
+    pass
 
 
 def alasan(galat):

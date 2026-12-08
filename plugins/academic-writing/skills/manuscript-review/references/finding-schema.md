@@ -38,9 +38,20 @@ Each role writes one file, `findings/<role>.json`, in the review workspace:
 | `problem` | Why it matters, in terms of the paper's claims |
 | `fix` | An action. "Clarify" alone is not a fix |
 | `confidence` | `high` / `medium` / `low` — how sure the role is that this is a real problem |
+| `absent` | Optional. 1–5 search terms (3+ characters) the finding says do not appear in the manuscript, e.g. `["confidence interval", "95% CI"]` |
+| `literature_query` | Optional. A search string of 2–15 words describing missing prior work, e.g. `"spatial cross-validation crop yield remote sensing"`; never a title or an author |
 
 Findings about something **absent** (a missing baseline, a missing limitation) quote the sentence
-where it should appear or the claim it undermines.
+where it should appear or the claim it undermines, and list the terms in `absent`.
+`consolidate_review.py` searches the manuscript for each term; a term that is there is printed
+under the finding ("the manuscript mentions … at L…") and in an appendix, because a reviewer who
+says something is missing can be wrong. A finding that claims an absence without `absent` terms is
+listed as unchecked.
+
+A finding about missing prior work carries `literature_query`. The roles have no search tools, so
+`scripts/grounding/check_literature_leads.py <workspace>` runs each query on OpenAlex after consolidation and writes
+`literature_leads.md`; a query with no hits is reported as unverified, and no citation is added for
+it.
 
 ## Desk decision (editor role only)
 
