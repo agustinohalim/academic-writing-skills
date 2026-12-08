@@ -30,8 +30,8 @@ from typing import NamedTuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from calibration import (BERKAS_KUNCI, KATALOG, GalatKalibrasi, KeluaranGagal,  # noqa: E402
-                         NaskahTakTerbaca, TakTertanam, folder_terlarang, susun_kunci,
-                         tanam_cacat, tulis_kunci)
+                         TakTertanam, baca_naskah, folder_terlarang, susun_kunci, tanam_cacat,
+                         tulis_kunci)
 
 BAWAAN = {"--out": "", "--seed": "1", "--count": "5", "--types": ",".join(KATALOG)}
 
@@ -97,14 +97,6 @@ def jalankan(argumen):
         raise TakTertanam(hasil.tanpa_situs)
     tulis_keluaran(argumen, hasil)
     return hasil
-
-
-def baca_naskah(jalur):
-    try:
-        with open(jalur, encoding="utf-8") as f:
-            return f.read().splitlines()
-    except (OSError, UnicodeDecodeError) as e:
-        raise NaskahTakTerbaca(jalur, e) from e
 
 
 def tulis_keluaran(argumen, hasil):

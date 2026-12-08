@@ -6,7 +6,9 @@ findings/<role>.json, then:
   1. validates every file against the schema (references/finding-schema.md);
   2. verifies each quote against the frozen manuscript and corrects its line number —
      findings whose quote is not in the manuscript are kept apart and do not count;
-  3. clusters findings raised by several roles about the same passage (consensus);
+  3. clusters findings raised by several roles about the same passage (consensus); each cluster
+     carries absence_found, the "absent" terms of its members that the manuscript does mention
+     (reported for the author to check; the cluster still counts);
   4. with a previous workspace (--previous, else <ws>/previous.json written by impact_review.py),
      marks issues raised late on text the previous full panel already read; late issues that are
      not critical do not count toward the decision or readiness (late_findings.py);
@@ -40,6 +42,7 @@ import sys
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 from decision_rules import jumlah_berat, kesiapan, putuskan, semua_lolos  # noqa: E402
+from grounding import gabung_ketiadaan  # noqa: E402
 from issue_matching import kata  # noqa: E402
 from late_findings import (RuangKerjaLamaTakTerbaca, ruang_lama, tandai_klaster,  # noqa: E402
                            terhitung, terlambat)
@@ -93,7 +96,7 @@ def klaster(temuan, gabungan=None):
         peran = sorted({t["role"] for t in k})
         hasil.append({**utama, "roles": peran, "consensus": len(peran),
                       "severity": min((t["severity"] for t in k), key=RANK.get),
-                      "members": [t["uid"] for t in k]})
+                      "members": [t["uid"] for t in k], "absence_found": gabung_ketiadaan(k)})
     return sorted(hasil, key=lambda c: (RANK[c["severity"]], -c["consensus"], c["line"] or 0))
 
 

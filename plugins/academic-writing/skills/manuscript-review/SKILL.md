@@ -198,6 +198,15 @@ the paper reads differently to different readers — usually a framing problem.
   "certain", and a clean report as "no obvious problems", not "ready". To measure what the panel
   misses, plant known defects in a copy and score the panel on it
   (`scripts/calibration/plant_defects.py`, `score_planted.py`; `references/panel-calibration.md`).
+  To measure whether a verdict holds still when the science does, run the panel twice on the same
+  file, or on a presentation-only rewrite checked by `scripts/calibration/check_rewrite.py`, and
+  compare with `scripts/calibration/compare_panels.py`. A READY that flips on a re-run or a rewrite
+  sits inside the panel's noise.
+- Roles cannot search and can be wrong about the manuscript. A finding that claims something is
+  missing names its terms in `absent`, and consolidation prints where the manuscript does mention
+  them; suggested prior work carries a `literature_query` that
+  `scripts/grounding/check_literature_leads.py <workspace>` runs on OpenAlex. A suggestion with no
+  hits is unverified and is never turned into a citation.
 - The skill checks the manuscript against itself. Its machine checks recompute reported test
   statistics and proportions (`research-integrity/scripts/recheck_statistics.py`), but it does not
   verify that references exist or are retracted, check claims against their sources (all three:
@@ -210,7 +219,8 @@ the paper reads differently to different readers — usually a framing problem.
 - `references/roles.md` — what each role examines and the questions it must answer
 - `references/finding-schema.md` — the JSON each role writes
 - `references/decision-rules.md` — how clusters, scores, and the decision are computed
-- `references/panel-calibration.md` — planted-defect test: does the panel catch known errors
+- `references/panel-calibration.md` — planted-defect test (does the panel catch known errors) and
+  stability controls (does the verdict hold still on a re-run or a presentation-only rewrite)
 - `scientific-article-writing/references/pre-submission-scorecard.md`,
   `story-and-structure.md`, `editor-and-reviewer-criteria.md`, and `third-party/k-dense/*` —
   checklists the roles draw on

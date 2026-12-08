@@ -6,7 +6,8 @@ findings/<role>.json: each is validated against the schema (references/finding-s
 file that is not valid JSON or lacks a required key adds only its schema errors. From the rest come
 the dimension scores (median and spread), every finding with its quote verified against the
 manuscript and its line and section corrected, the editor's desk verdict, the devil's advocate's
-counter-argument, and the questions a role marked not assessable.
+counter-argument, and the questions a role marked not assessable. Every finding also carries
+absence_found: the "absent" terms it lists that the manuscript does contain (grounding/ketiadaan.py).
 
 A workspace without manuscript.md, sections.json or findings/ was not prepared by
 prepare_review.py: muat_ruang_kerja() raises RuangKerjaTakSiap, a usage error for the caller. An
@@ -18,6 +19,7 @@ import os
 import statistics
 from typing import NamedTuple
 
+from grounding import cek_ketiadaan
 from review_schema import DIMENSIONS, SEVERITIES, validasi
 from verify_quotes import verifikasi
 
@@ -127,4 +129,5 @@ def lengkapi_temuan(temuan, ruang):
     terverifikasi, no = verifikasi(temuan, ruang.baris)
     seksi = [s["title"] for s in ruang.seksi if s["start"] <= (no or 0) <= s["end"]]
     return {**temuan, "uid": f"{temuan['role']}:{temuan['id']}", "quote_verified": terverifikasi,
-            "line": no, "section": seksi[-1] if seksi else ""}
+            "line": no, "section": seksi[-1] if seksi else "",
+            "absence_found": cek_ketiadaan(temuan, ruang.baris)}

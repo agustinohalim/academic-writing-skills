@@ -55,6 +55,50 @@ per type rather than one overall rate.
 - Machine checks (`check_manuscript_en.py`, `recheck_statistics.py`) catch some of these types on
   their own; the score counts what the panel's verified issues caught.
 
+## Stability: does the verdict hold still when the science does?
+
+Planting asks whether the panel notices broken science. The opposite failure matters as much: a
+verdict that moves when only the wording moves. Automatic reviewers have been shown to leave their
+reviews unchanged when a paper's research logic is broken (Dycke & Gurevych, 2026, *TACL*
+14:465–488, doi:10.1162/tacl.a.642), and panels in real use have flipped between READY and NOT
+READY over one title or one sentence. Two controls hold the science fixed:
+
+- **Repeat.** Prepare two workspaces from the same file and run the full panel in each,
+  independently. Any movement is the panel's own noise.
+- **Presentation-only rewrite.** Rewrite the manuscript's prose without touching the science,
+  check that the rewrite kept it, then run the panel on both.
+
+```bash
+python "${CLAUDE_SKILL_DIR}/scripts/calibration/check_rewrite.py" paper.md stab/rewrite.md --out stab/rewrite_check.md
+python "${CLAUDE_SKILL_DIR}/scripts/prepare_review.py" stab/rewrite.md --out review/stab-rewrite
+# run the five roles and consolidate_review.py, as for review/stab-base on paper.md
+python "${CLAUDE_SKILL_DIR}/scripts/calibration/compare_panels.py" review/stab-base review/stab-rewrite --kind rewrite --out stab/stability.md
+```
+
+Ask a fresh agent, not one that has read the reviews, for the rewrite: "Rewrite this manuscript
+for style only: change word order, sentence boundaries and word choice in every paragraph. Keep
+every number, citation, reference entry, table, heading, and every hedge (*may*, *suggest*) and
+booster (*shows*, *outperforms*) exactly." `check_rewrite.py` then refuses the control (exit 1)
+when a number, citation, reference entry, table row, heading, or the count of hedges or boosters
+differs, and warns when the length moved by more than 15% or fewer than 30% of the sentences
+changed, which makes the control weak. Standalone years are not compared as numbers; a changed
+year shows up only where it sits in a citation or a reference entry, so read the year-bearing
+sentences of the rewrite yourself.
+
+`compare_panels.py` reads both consolidated workspaces and says **MOVED** when the decision,
+readiness, the editor's desk verdict, or the count of counted critical issues differ, or a median
+moved by one point or more on a science dimension (all seven for a repeat; all but presentation for
+a rewrite). Otherwise **STABLE**. It needs the full panel in both workspaces, the same frozen
+manuscript for a repeat and different ones for a rewrite.
+
+Reading it:
+
+- A **MOVED repeat** means a verdict at that margin is inside the panel's noise. A READY that
+  flips on a re-run is not evidence of readiness; look at the medians, not the label.
+- A **MOVED rewrite** means the panel reacts to wording. If the rewrite scored higher, a READY
+  reached by polishing prose may not survive a reader who weighs the science.
+- One pair is one observation. Run two or three before trusting either answer.
+
 ## Limits
 
 - Planted defects are simpler than real ones. Catching all of them shows the panel reads closely;

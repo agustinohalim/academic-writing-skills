@@ -11,6 +11,8 @@ blockquotes and HTML comments already blank) and claim_check.sentences.split_sen
 after e.g., i.e., et al., Fig., vs., or inside decimals); table rows are blanked here, since they
 are not claims. impact_review.py imports this module and passes body lines with the reference list
 already cut (value_changes.batas_badan), so this module never imports impact_review.
+calibration/tulisan_ulang counts hedges and boosters over a whole body with hitung_istilah(), the
+same matcher istilah() uses.
 """
 
 import difflib
@@ -68,8 +70,14 @@ def kekuatan(teks):
 
 
 def istilah(teks, leksikon):
+    return set(hitung_istilah(teks, leksikon))
+
+
+def hitung_istilah(teks, leksikon):
+    """{term: occurrences} of each lexicon term found in `teks`; istilah() is its key set."""
     kecil = teks.lower()
-    return {t for t in leksikon if re.search(rf"\b{re.escape(t)}\b", kecil)}
+    jumlah = {t: len(re.findall(rf"\b{re.escape(t)}\b", kecil)) for t in leksikon}
+    return {t: kali for t, kali in jumlah.items() if kali}
 
 
 def catatan_penguatan(lama, baru):

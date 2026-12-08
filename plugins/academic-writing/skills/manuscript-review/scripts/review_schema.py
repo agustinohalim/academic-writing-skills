@@ -3,7 +3,9 @@
 Holds the fixed vocabularies a role file must use (dimensions, severities, desk verdicts) and
 validasi(), which lists every way one findings/<role>.json breaks the schema. review_workspace.py
 validates each role file with it; review_report.py takes the dimension order of the scorecard
-from it.
+from it. galat_landasan() checks the two optional fields a finding may carry for the grounding
+checks (grounding/): "absent" search terms and a "literature_query"; a malformed one is a schema
+error and the finding stays usable.
 BERKAS_FINAL names the consolidated output that consolidate_review.py writes and diff_review.py and
 late_findings.py read.
 """
@@ -14,6 +16,9 @@ SEVERITIES = ["critical", "major", "minor"]
 RANK = {s: i for i, s in enumerate(SEVERITIES)}
 VERDICTS = ["send_to_review", "desk_reject"]
 BERKAS_FINAL = "findings_final.json"
+JUMLAH_ISTILAH = (1, 5)
+PANJANG_ISTILAH_MIN = 3
+JUMLAH_KATA_KUERI = (2, 15)
 
 
 def validasi(role, data):
@@ -36,6 +41,7 @@ def validasi(role, data):
             galat.append(f"{role} finding {i + 1}: severity must be one of {SEVERITIES}")
         if t.get("dimension") not in DIMENSIONS:
             galat.append(f"{role} finding {i + 1}: dimension must be one of {DIMENSIONS}")
+        galat += galat_landasan(role, i + 1, t)
     for i, n in enumerate(data.get("not_assessable") or []):
         if not isinstance(n, dict) or not n.get("question") or not n.get("missing"):
             galat.append(f"{role} not_assessable {i + 1}: needs 'question' and 'missing'")
@@ -45,3 +51,31 @@ def validasi(role, data):
             galat.append(f"editor: 'desk_decision' needs 'verdict' ({' or '.join(VERDICTS)}) "
                          "and 'reason'")
     return galat
+
+
+def galat_landasan(role, nomor, temuan):
+    """Schema errors of the finding's optional 'absent' and 'literature_query' fields."""
+    awalan = f"{role} finding {nomor}"
+    galat = []
+    if "absent" in temuan and not daftar_istilah_sah(temuan["absent"]):
+        galat.append(f"{awalan}: 'absent' must be a list of "
+                     f"{JUMLAH_ISTILAH[0]}-{JUMLAH_ISTILAH[1]} search terms")
+    if "literature_query" in temuan and not kueri_sah(temuan["literature_query"]):
+        galat.append(f"{awalan}: 'literature_query' must be "
+                     f"{JUMLAH_KATA_KUERI[0]}-{JUMLAH_KATA_KUERI[1]} words")
+    return galat
+
+
+def daftar_istilah_sah(daftar):
+    terkecil, terbesar = JUMLAH_ISTILAH
+    return (isinstance(daftar, list) and terkecil <= len(daftar) <= terbesar
+            and all(istilah_sah(istilah) for istilah in daftar))
+
+
+def istilah_sah(istilah):
+    return isinstance(istilah, str) and len(istilah.strip()) >= PANJANG_ISTILAH_MIN
+
+
+def kueri_sah(kueri):
+    terkecil, terbesar = JUMLAH_KATA_KUERI
+    return isinstance(kueri, str) and terkecil <= len(kueri.split()) <= terbesar

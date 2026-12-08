@@ -140,6 +140,13 @@ guesses**.
 8. **No credentials and no large raw data in version control.** Keys live in environment
    variables.
 9. **One manuscript, one journal, at one time.**
+10. **Failure modes checked at the results stage, by a person for the main result.** A panel
+    reads prose, so a bug, a shortcut, or a bug written up as a discovery passes it. Before the
+    outline, fill the seven-mode table in `references/en/ai-failure-modes.md`; an open row on a
+    bug, an unsourced result, a bug-as-discovery, or Methods that describe what was not run stops
+    the stage. The agent that wrote the analysis may run the checks, but before submission a
+    person who signs the paper re-runs or reads the code behind the main result and puts their
+    name in the table.
 
 ## Authorship
 
@@ -188,6 +195,7 @@ Chosen by study type, not by journal. Details and the items most often missed ar
 
 - A sentence needs a number that no results file contains.
 - New results contradict a claim already written in the manuscript or abstract.
+- A result the draft would call surprising has not been re-run from scratch.
 - There are signs the manuscript, or its content, is under review elsewhere.
 - Any decision about authorship, author order, or conflicts of interest.
 - A health-data source's licence or access route is unclear.
@@ -199,6 +207,8 @@ does not depend on the answer.
 ## References
 
 - `references/en/reporting-guidelines.md` — REFORMS, TRIPOD+AI, PRISMA: what reviewers catch
+- `references/en/ai-failure-modes.md` — seven ways an AI-assisted analysis goes wrong before
+  review, the check for each, and the table filled at the results stage
 - `references/id/integritas-akademik-indonesia.md` — Permendikbudristek 39/2021 and textbook
   (buku ajar) requirements, in Indonesian
 - `references/sources.md` — official sources for every rule, with the date checked
