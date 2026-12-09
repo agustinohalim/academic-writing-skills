@@ -180,6 +180,27 @@ workspace cannot be used (`consolidate_review.py` on a folder `prepare_review.py
 `diff_review.py` on a workspace not consolidated yet, an earlier `findings_final.json` that cannot
 be read) or an output that cannot be written.
 
+### 6. The panel you submit on is a first review
+
+A re-review is built to stop revision rounds from chasing new issues: it starts from the earlier
+issues, and late issues do not count. That makes it the right tool between rounds and the wrong
+one for the last word, because a journal reviewer reads the paper once, with no list and no
+guard. When a re-review reads READY, run one more full panel on the same final text as a first
+review: a new workspace from `prepare_review.py` (with `--fit` for the target journal), no
+`impact_review.py`, no `previous.json`, no earlier findings in `PANEL.md`. Name that workspace
+in the submission file.
+
+- Same verdict: submit. Its new major issues are what reviewers are likely to raise; draft the
+  answers now, in the response notes, instead of opening another revision round.
+- READY turns NOT READY: the re-review's READY came from the guard, not from the paper. Treat the
+  first review as the answer.
+
+On one manuscript (December 2026) a re-review and a later first review of the same
+frozen text both read READY with the same medians, but the first review counted 27 major issues
+against the re-review's 18, including the ones about run dates and unverified checker verdicts
+that a journal reviewer would raise. One observation; the rule costs one panel and removes the
+doubt.
+
 ## What the author does with the report
 
 Work the revision roadmap from the top. Consensus issues first; a critical issue from a single
