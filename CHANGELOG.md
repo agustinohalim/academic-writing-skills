@@ -8,6 +8,14 @@ No git tags exist for versions up to 1.12.0. They were reconstructed from the co
 the version bumps in `plugin.json`. From the next release on, each version is tagged `vX.Y.Z`,
 which `install.py update --ref vX.Y.Z` can install.
 
+## [1.18.1] — 2026-12-09
+
+### Changed
+- `manuscript-review`: new step 6, "The panel you submit on is a first review". After a re-review
+  reads READY, run one full panel on the same final text without `impact_review.py`,
+  `previous.json` or earlier findings, and name that workspace in the submission file. A re-review
+  is guarded against late issues by design, so it is the tool between rounds, not the last word.
+
 ## [1.18.0] — 2026-12-08
 
 ### Added
